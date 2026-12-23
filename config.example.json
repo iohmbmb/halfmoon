@@ -10,5 +10,6 @@
   "model": "",
   "hotEdge": true,
   "textScale": 1.1,
+  "privateApps": ["keepassxc", "bitwarden", "1password"],
   "calendars": []
 }

@@ -15,8 +15,8 @@ Item {
     readonly property var toast: main && !open && !level ? Notifs.toast : null
     readonly property string mode: open ? "calendar" : level ? "level" : toast ? "toast" : "clock"
 
-    width: ({ calendar: compact ? 340 : 640, level: 300, toast: 440, clock: 178 })[mode]
-    height: open ? 48 + calendar.implicitHeight + 16 : toast ? 64 : Theme.barBottom
+    width: ({ calendar: compact ? 340 : 640, level: 300, toast: compact ? 400 : 460, clock: 178 })[mode]
+    height: open ? 48 + calendar.implicitHeight + 16 : toast ? Math.max(64, words.implicitHeight + 24 + (choices.visible ? 44 : 0)) : Theme.barBottom
     Behavior on width { Spring { duration: 340 } }
     Behavior on height { Spring { duration: 340 } }
 
@@ -27,7 +27,12 @@ Item {
         precision: SystemClock.Minutes
     }
 
+    // Notifications wait while you read one, or look at the calendar.
+    readonly property bool reading: main && (open || pointer.hovered)
+    onReadingChanged: Notifs.held = reading
+
     HoverHandler {
+        id: pointer
         onHoveredChanged: {
             if (hovered) {
                 closing.stop();
@@ -65,6 +70,8 @@ Item {
         bottomRightRadius: bottomLeftRadius
 
         TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            enabled: root.toast !== null
             onTapped: {
                 if (root.toast)
                     Notifs.open(root.toast);
@@ -133,35 +140,80 @@ Item {
 
         // Notification
         Item {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 380
-            height: 64
+            id: message
+            readonly property var now: root.toast
+            anchors.fill: parent
             opacity: root.toast ? 1 : 0
             visible: opacity > 0
+            enabled: root.toast !== null
             Behavior on opacity { NumberAnimation { duration: 140 } }
-            Icon {
-                x: 4
-                anchors.verticalCenter: parent.verticalCenter
-                name: Notifs.toast?.icon || "bell"
-                size: 20
-                color: Theme.accent
+            NoteArt {
+                x: 22
+                y: 14
+                note: message.now
             }
-            Label {
-                x: 40
-                y: 11
-                width: 330
-                text: Notifs.toast ? Notifs.plain(Notifs.toast.summary) : ""
-                font.weight: Font.Bold
-                elide: Text.ElideRight
+            Column {
+                id: words
+                x: 72
+                y: 12
+                width: parent.width - 122
+                spacing: 2
+                Label {
+                    width: parent.width
+                    text: message.now ? Notifs.plain(message.now.summary) || message.now.appName : ""
+                    font.weight: Font.Bold
+                    color: message.now && Notifs.urgent(message.now) ? Theme.warn : Theme.text
+                    elide: Text.ElideRight
+                }
+                Label {
+                    width: parent.width
+                    visible: text !== ""
+                    text: message.now ? Notifs.plain(message.now.body) : ""
+                    font.pixelSize: Theme.px(13)
+                    color: Theme.dim
+                    wrapMode: Text.Wrap
+                    maximumLineCount: message.now?.small ? 1 : 3
+                    elide: Text.ElideRight
+                }
             }
+            IconButton {
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                y: 15
+                icon: "x"
+                iconSize: 13
+                onClicked: if (message.now) Notifs.close(message.now)
+            }
+            // How many come after this one
             Label {
-                x: 40
-                y: 32
-                width: 330
-                text: Notifs.toast ? Notifs.plain(Notifs.toast.body) : ""
-                font.pixelSize: Theme.px(13)
+                anchors.right: parent.right
+                anchors.rightMargin: 24
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 12
+                visible: Notifs.waiting.length > 1 && choices.visible
+                text: "+" + (Notifs.waiting.length - 1)
+                font.pixelSize: Theme.px(12)
                 color: Theme.dim
-                elide: Text.ElideRight
+            }
+            Row {
+                id: choices
+                x: 72
+                y: words.y + words.implicitHeight + 10
+                spacing: 6
+                visible: actions.count > 0
+                Repeater {
+                    id: actions
+                    model: Notifs.buttons(message.now)
+                    TextButton {
+                        required property var modelData
+                        height: 32
+                        size: 13
+                        width: Math.min(implicitWidth, 150)
+                        clip: true
+                        text: modelData.text
+                        onClicked: Notifs.press(message.now, modelData)
+                    }
+                }
             }
         }
 

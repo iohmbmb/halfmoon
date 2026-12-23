@@ -39,6 +39,7 @@ Copy `config.example.json` to `~/.config/halfmoon/config.json` and change what y
 | `context` | How much of a chat the model keeps in mind, 8192 by default. More uses more video memory |
 | `calendars` | `[{ "name": "Work", "url": "https://....ics" }]`. Easier: "Connect a calendar" in the Calendar window |
 | `hotEdge` | `false` stops the bottom edge from opening the launcher |
+| `privateApps` | What you copy while one of these apps is in front is never saved. `["keepassxc", "bitwarden", "1password"]` by default |
 | `font`, `mono` | Figtree and IBM Plex Mono by default |
 | `textScale` | Size of all text. 1.1 by default, 1 is smaller, 1.2 is bigger |
 
@@ -116,15 +117,19 @@ If it does not start, a plain text login takes its place. If the screen stays bl
 
 It needs a model that can use tools to act, and one that can see for pictures. The list of models says which "Does things" and which "Sees pictures".
 
-- **It can:** switch night light, silent, stay awake, mute, Wi-Fi and Bluetooth; set volume, microphone and brightness; choose the sound device; control music; open apps and workspaces; read and add to your calendar; check the computer; lock, log out, restart and shut down.
-- **It cannot** run commands or touch files. The list is in `Skills.qml`.
+- **It can:** switch night light, silent, stay awake, mute, Wi-Fi and Bluetooth; set volume, microphone and brightness; choose the sound device; control music; open and close apps; show workspaces; read and add to your calendar; check the computer; lock, log out, restart and shut down.
+- **It cannot** run commands or change files. The list is in `Skills.qml`.
+- **Drop** up to five files or a piece of text into it, then ask. It reads text, code, PDF (40 pages), Word, and pictures if the model sees them. Only the first part of a long file fits. Carrying a file over the star opens the panel.
+- **Closing** asks the app nicely, so it can still offer to save. It asks you first for a terminal, or for more than one window.
 - **It asks first** before restarting, shutting down, logging out or turning Bluetooth off. In a chat that holds copied text, a picture or another calendar's events, it asks before most other actions too.
-- **Chats** are saved on this computer, up to 100, in `chats.json` in `~/.local/state/quickshell`. They include text you had it explain. Pictures are not kept.
+- **Chats** are saved on this computer, up to 100, in `chats.json` in `~/.local/state/quickshell`. They include text you had it explain. Pictures and the content of files are not kept.
 - To explain part of the screen with a key: `qs ipc -c halfmoon call shell askScreen`
 
 ## Good to know
 
 - Files never overwrites: a second `photo.png` becomes `photo (2).png`. Deleting goes to the Trash, and only the Trash can delete for good.
-- Clipboard history is stored on disk by cliphist, including passwords you copy by hand; those a password manager marks as sensitive are skipped. `cliphist wipe` empties it.
+- Clipboard history is stored on disk by cliphist. Passwords from a password manager are left out, but one you select and copy in a web page is not. "Clear all" empties it. Do not also start `wl-paste --watch cliphist store` yourself: that one could save them.
+- Dragging files moves them. Hold Ctrl before you start to copy. Files from other apps are always copied.
+- Notifications: only one program can receive them. If another one runs, the control centre names it and can take over until the next login. To make it last, remove that program from your configuration.
 - Recordings go to `~/Videos`, without sound.
 - To forget everything the shell remembers, delete `settings.json` in `~/.local/state/quickshell`. This also puts the lock back in practice mode.

@@ -11,6 +11,9 @@ Item {
     signal chosen(string how)
     signal opened()
     signal menu(real x, real y)
+    property var carried: null         // gives the paths to drag, null where nothing may be dragged
+    property bool landing: false       // something is held over this folder
+    signal received(var drop)
 
     readonly property string kind: entry.folder ? "file" : Logic.kind(entry.name)
     readonly property bool photo: kind === "image" && entry.size < 40e6
@@ -20,7 +23,9 @@ Item {
         anchors.fill: parent
         anchors.margins: root.row ? 1 : 3
         radius: 12
-        color: root.picked ? Theme.accent : hover.hovered ? Theme.raised : "transparent"
+        color: root.picked ? Theme.accent : hover.hovered || root.landing ? Theme.raised : "transparent"
+        border.width: root.landing ? 2 : 0
+        border.color: Theme.accent
     }
     Item {
         id: art
@@ -84,7 +89,17 @@ Item {
     HoverHandler { id: hover }
     // A MouseArea, because double clicks do not reach a TapHandler inside a grid.
     MouseArea {
+        id: area
         anchors.fill: parent
+        preventStealing: true
+        drag.target: root.carried && pressedButtons === Qt.LeftButton ? ghost : null
+        drag.threshold: 8
+        onPressed: mouse => {
+            if (mouse.button !== Qt.LeftButton || !root.carried)
+                return;
+            ghost.paths = root.carried();
+            ghost.how = mouse.modifiers & Qt.ControlModifier ? "copy" : "move";
+        }
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
@@ -97,6 +112,43 @@ Item {
         onDoubleClicked: mouse => {
             if (mouse.button === Qt.LeftButton && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
                 root.opened();
+        }
+    }
+
+    // What you hold while dragging. The system carries it, so it can also be
+    // dropped in other apps.
+    Item {
+        id: ghost
+        property var paths: []
+        property string how: "move"
+        width: 1
+        height: 1
+        Drag.active: area.drag.active
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
+        Drag.proposedAction: Qt.MoveAction
+        Drag.imageSource: Qt.resolvedUrl("drag.svg")
+        Drag.hotSpot.x: 16
+        Drag.hotSpot.y: 16
+        Drag.mimeData: ({
+            "text/uri-list": paths.map(p => Logic.address(p)).join("\r\n") + "\r\n",
+            "application/x-halfmoon-files": how
+        })
+    }
+    DropArea {
+        anchors.fill: parent
+        enabled: root.entry.folder && root.carried !== null
+        onEntered: drag => {
+            // A folder does not go into itself.
+            if (!drag.hasUrls || Logic.paths(drag.urls).includes(root.entry.path))
+                drag.accepted = false;
+            else
+                root.landing = true;
+        }
+        onExited: root.landing = false
+        onDropped: drop => {
+            root.landing = false;
+            root.received(drop);
         }
     }
 }

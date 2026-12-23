@@ -120,6 +120,28 @@ Item {
         if (chosen.length > 0 && !inTrash)
             FileJobs.add("Moving to the Trash", ["trash"].concat(chosen.map(e => e.path)));
     }
+    // Between folders here, files move, or copy if you hold Ctrl first. From another
+    // app they are always copied, so nothing disappears from where it was.
+    function receive(drop, folder) {
+        const paths = Logic.paths(drop.urls);
+        drop.accept(Qt.CopyAction);
+        if (paths.length === 0) {
+            FileJobs.problem = "Only files can be dropped here";
+            return;
+        }
+        const how = drop.formats.includes("application/x-halfmoon-files") ? drop.getDataAsString("application/x-halfmoon-files") : "";
+        const own = how !== "";
+        const move = how === "move";
+        if (folder === trash) {
+            if (own)
+                FileJobs.add("Moving to the Trash", ["trash"].concat(paths));
+            return;
+        }
+        // Letting go where it already was does nothing.
+        const real = move ? paths.filter(p => p !== folder && (p.slice(0, p.lastIndexOf("/")) || "/") !== folder) : paths;
+        if (real.length > 0)
+            FileJobs.add(move ? "Moving" : "Copying", [move ? "move" : "copy", folder].concat(real));
+    }
     function restore() { FileJobs.add("Restoring", ["restore"].concat(chosen.map(e => e.name))); }
     function erase() { FileJobs.add("Deleting", ["erase"].concat(chosen.map(e => e.name))); }
     function openDrive(drive) {

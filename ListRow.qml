@@ -34,4 +34,17 @@ Press {
         font.pixelSize: Theme.px(13)
         color: Theme.dim
     }
+
+    // Where files may be dropped on this row, if anywhere.
+    property string folder: ""
+    signal received(var drop)
+    DropArea {
+        id: drops
+        anchors.fill: parent
+        enabled: row.folder !== ""
+        onEntered: drag => { if (!drag.hasUrls) drag.accepted = false; }
+        onDropped: drop => row.received(drop)
+    }
+    border.width: drops.containsDrag ? 2 : 0
+    border.color: Theme.accent
 }

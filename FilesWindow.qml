@@ -155,7 +155,7 @@ FloatingWindow {
                     width: parent.width
                     spacing: 2
                     Heading { x: 12; height: 34; text: "Files" }
-                    ListRow { width: places.width; icon: "pin"; text: "Home"; chosen: files.path === Config.home; onClicked: files.go(Config.home) }
+                    ListRow { width: places.width; icon: "pin"; text: "Home"; chosen: files.path === Config.home; onClicked: files.go(Config.home); folder: Config.home; onReceived: drop => files.receive(drop, Config.home) }
                     Repeater {
                         model: files.places
                         ListRow {
@@ -165,9 +165,11 @@ FloatingWindow {
                             text: modelData.path.split("/").pop()
                             chosen: files.path === modelData.path
                             onClicked: files.go(modelData.path)
+                            folder: modelData.path
+                            onReceived: drop => files.receive(drop, modelData.path)
                         }
                     }
-                    ListRow { width: places.width; icon: "x"; text: "Trash"; chosen: files.inTrash; onClicked: files.go(files.trash) }
+                    ListRow { width: places.width; icon: "x"; text: "Trash"; chosen: files.inTrash; onClicked: files.go(files.trash); folder: files.trash; onReceived: drop => files.receive(drop, files.trash) }
                     ListRow { width: places.width; icon: "chip"; text: "Computer"; chosen: files.path === "/"; onClicked: files.go("/") }
                     Repeater {
                         model: files.drives
@@ -183,6 +185,8 @@ FloatingWindow {
                                 note: drive.modelData.mount ? "" : "Open"
                                 chosen: drive.modelData.mount !== "" && files.path.startsWith(drive.modelData.mount)
                                 onClicked: files.openDrive(drive.modelData)
+                                folder: drive.modelData.mount
+                                onReceived: drop => files.receive(drop, drive.modelData.mount)
                             }
                             IconButton {
                                 visible: drive.modelData.mount !== ""
@@ -362,6 +366,22 @@ FloatingWindow {
                     onTapped: point => win.emptyMenu(point.scenePosition.x, point.scenePosition.y)
                 }
             }
+            // Dropping on the empty part puts it in the folder you are looking at.
+            DropArea {
+                id: here
+                anchors.fill: parent
+                enabled: !files.inTrash
+                onEntered: drag => { if (!drag.hasUrls) drag.accepted = false; }
+                onDropped: drop => files.receive(drop, files.path)
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: here.containsDrag
+                radius: 14
+                color: Qt.alpha(Theme.accent, 0.06)
+                border.width: 2
+                border.color: Qt.alpha(Theme.accent, 0.5)
+            }
             GridView {
                 id: view
                 property real keep: 0
@@ -387,6 +407,9 @@ FloatingWindow {
                         keys.forceActiveFocus();
                     }
                     onOpened: files.open(modelData)
+                    // Dragging a picked file takes everything that is picked.
+                    carried: files.inTrash ? null : () => picked ? files.chosen.map(e => e.path) : [modelData.path]
+                    onReceived: drop => files.receive(drop, modelData.path)
                     onMenu: (x, y) => {
                         if (!picked)
                             files.pick(index, "one");

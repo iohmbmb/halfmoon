@@ -25,6 +25,7 @@ Singleton {
     property alias textScale: file.textScale
     property alias languages: file.languages
     property alias context: file.context
+    property alias privateApps: file.privateApps
 
     readonly property string home: Quickshell.env("HOME") ?? ""
     readonly property string wallpaperFolder: wallpapers.replace(/^~/, home)
@@ -54,6 +55,8 @@ Singleton {
             property string mono: "IBM Plex Mono"
             property real textScale: 1.1              // 1 is the original size
             property var languages: ["English", "French"]   // Translate goes to the first, or from it to the second
+            // Copies made while one of these is in front are never saved.
+            property var privateApps: ["keepassxc", "bitwarden", "1password"]
             property int context: 8192                // how much of a chat the model keeps in mind
         }
     }

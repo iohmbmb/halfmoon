@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import "lib/logic.js" as Logic
@@ -49,6 +50,32 @@ Singleton {
         return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : -1;
     }
     function nice(d) { return d.toLocaleDateString(Qt.locale("en_GB"), "dddd d MMMM"); }
+    // Open windows of other apps, by name.
+    function opened() { return Hyprland.toplevels.values.filter(w => classOf(w) !== "" && !/quickshell/i.test(classOf(w))); }
+    function classOf(w) { return w.wayland?.appId || w.lastIpcObject?.class || ""; }
+    function nameOf(w) {
+        const id = classOf(w).toLowerCase();
+        const entry = DesktopEntries.applications.values.find(e => (e.id ?? "").toLowerCase().replace(/\.desktop$/, "") === id);
+        return entry?.name ?? classOf(w).split(".").pop();
+    }
+    // Strict on purpose: a loose match could close the wrong thing.
+    function matching(a) {
+        const wanted = String(a.name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const here = w => !a.workspace || w.workspace?.id === Math.round(Number(a.workspace));
+        if (everything(a.name))
+            return opened().filter(here);
+        if (/^(the )?(current|active|this|front)( (window|app|one))?$/i.test(String(a.name).trim()))
+            return opened().filter(w => w === Hyprland.activeToplevel);
+        if (wanted.length < 2)
+            return [];
+        const plain = t => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+        return opened().filter(w => (plain(nameOf(w)).includes(wanted) || plain(classOf(w)).includes(wanted) || (plain(nameOf(w)).length > 3 && wanted.includes(plain(nameOf(w))))) && here(w));
+    }
+    function everything(name) { return /^(all|everything|every app|all (apps|windows))$/i.test(String(name ?? "").trim()); }
+    function ownWindow(name) {
+        const n = String(name ?? "").toLowerCase().trim();
+        return n === "assistant" ? "assistant" : windows[n] ?? "";
+    }
     // Which screen a workspace belongs to, or "" when there is no such workspace.
     function screenOf(number) {
         for (const s of Quickshell.screens) {
@@ -153,6 +180,48 @@ Singleton {
                 if (own) Ui[own] = true;
                 else Tools.launch(entry);
                 return "Opened " + (own ? a.name : entry.name);
+            }
+        },
+        list_windows: {
+            about: "List the open apps and which workspace each is on. Use it before closing something you are unsure about.",
+            needs: {},
+            must: [],
+            care: a => "free",
+            says: a => "Look at the open apps",
+            // Names only: a window's title could be written by a web page.
+            run: a => {
+                const own = Object.keys(root.windows).filter(w => Ui[root.windows[w]]).map(w => w + " (part of the shell)");
+                return own.concat(root.opened().map(w => root.nameOf(w) + ", workspace " + (w.workspace?.name ?? "?"))).join("\n") || "Nothing is open";
+            }
+        },
+        close_app: {
+            about: "Close an open app or window by name, such as firefox. Use current for the window in front, or all for every app. Also closes the shell's own calendar, monitor, mixer, network, files and assistant.",
+            needs: { name: { type: "string" }, workspace: { type: "number", description: "Only on this workspace, if the user names one" } },
+            must: ["name"],
+            // Closing can lose work, so more than one window or a terminal always asks.
+            care: a => {
+                if (Ui[root.ownWindow(a.name)])
+                    return "free";
+                const found = root.matching(a);
+                return found.length > 1 || found.some(w => /kitty|term|foot|alacritty|konsole|ghostty/i.test(root.classOf(w))) ? "always" : "outside";
+            },
+            says: a => {
+                const found = Ui[root.ownWindow(a.name)] ? [] : root.matching(a);
+                if (root.everything(a.name))
+                    return "Close all apps" + (a.workspace ? " on workspace " + a.workspace : "") + ": " + (Array.from(new Set(found.map(w => root.nameOf(w)))).join(", ") || "none open");
+                return "Close " + (found.length === 0 ? a.name : root.nameOf(found[0]) + (found.length > 1 ? " (" + found.length + " windows)" : "")) + (a.workspace ? " on workspace " + a.workspace : "");
+            },
+            run: a => {
+                const own = root.ownWindow(a.name);
+                if (Ui[own]) {
+                    Ui[own] = false;
+                    return "Closed";
+                }
+                const found = root.matching(a);
+                if (found.length === 0) return "Error: no open window matches. Open now: " + (Array.from(new Set(root.opened().map(w => root.nameOf(w)))).join(", ") || "nothing");
+                for (const w of found)
+                    w.wayland?.close();
+                return "Asked " + (root.everything(a.name) ? "all apps" : root.nameOf(found[0])) + " to close" + (found.length > 1 ? " (" + found.length + " windows)" : "") + ". An app with unsaved work may still ask the user.";
             }
         },
         show_workspace: {

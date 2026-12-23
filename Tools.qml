@@ -45,13 +45,14 @@ Singleton {
     }
     Process { id: recorder }
 
-    // Clipboard history, through cliphist. Copies that a password manager marks
-    // as sensitive are not stored by cliphist, and are not announced here.
+    // Clipboard history, through cliphist. scripts/clip.sh leaves passwords out.
     Process {
         running: true
-        command: ["wl-paste", "--watch", "sh", "-c", 'cliphist store; echo "${CLIPBOARD_STATE:-data}"']
+        command: ["wl-paste", "--watch", "sh", Quickshell.shellPath("scripts/clip.sh")].concat(Config.privateApps.map(a => a.toLowerCase()))
         stdout: SplitParser {
             onRead: state => {
+                if (state.trim() === "private" && !starting.running)
+                    Notifs.say("key", "Copied, kept private", "Not saved in the clipboard history", () => {}, true);
                 if (state.trim() !== "data")
                     return;
                 // The first one is only what was already there when the shell started.
@@ -129,6 +130,33 @@ Singleton {
         if (looked !== "")
             Quickshell.execDetached(["rm", "-f", "--", looked]);
         looked = "";
+    }
+
+    // Reads a dropped file: done(kind, content), where kind is text, cut, image or error.
+    property var toRead: []
+    function readFile(path, done) {
+        toRead = toRead.concat([{ path: path, done: done }]);
+        readNext();
+    }
+    function readNext() {
+        if (opener.running || toRead.length === 0)
+            return;
+        opener.job = toRead[0];
+        toRead = toRead.slice(1);
+        opener.command = ["bash", Quickshell.shellPath("scripts/attach.sh"), opener.job.path];
+        opener.running = true;
+    }
+    Process {
+        id: opener
+        property var job: null
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const cut = text.indexOf("\n");
+                if (opener.job && cut > 0)
+                    opener.job.done(text.slice(0, cut), text.slice(cut + 1).replace(/\n$/, ""));
+            }
+        }
+        onExited: Qt.callLater(root.readNext)
     }
 
     function launch(entry) {

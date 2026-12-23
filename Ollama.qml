@@ -21,7 +21,7 @@ Singleton {
     readonly property bool canAct: abilities[model]?.includes("tools") ?? true
     readonly property bool canSee: abilities[model]?.includes("vision") ?? true
 
-    // The chat as shown: { mine, body, kind, reply }. "kind" is text, picture, action or ask.
+    // The chat as shown: { mine, body, kind, reply }. "kind" is text, picture, file, action or ask.
     ListModel { id: chat }
     readonly property ListModel messages: chat
     // The same chat as the model needs it.
@@ -137,7 +137,11 @@ Singleton {
         }
         if (extra?.picture)
             put(true, extra.picture, "picture");
+        for (const f of extra?.files ?? [])
+            put(true, f, "file");
         const turn = { role: "user", content: question.trim() };
+        if (extra?.kept)
+            turn.kept = extra.kept;
         if (extra?.images)
             turn.images = extra.images;
         turns.push(turn);
@@ -167,6 +171,8 @@ Singleton {
         while (start < turns.length && turns[start].role !== "user")
             start++;
         const some = turns.slice(start).map(t => Object.assign({}, t));
+        for (const t of some)
+            delete t.kept;
         let seen = false;
         for (let i = some.length - 1; i >= 0; i--) {
             if (some[i].images && seen)
@@ -288,7 +294,7 @@ Singleton {
         refresh();
         answered(chat.get(chat.count - 1).body);
     }
-    // Pictures are not kept, only that there was one.
+    // Pictures and files are not kept, only that there was one.
     function keep() {
         if (chat.count === 0)
             return;
@@ -301,6 +307,10 @@ Singleton {
         }
         Chats.save(chatId, rows[0].body.replace(/\s+/g, " ").slice(0, 80), rows, turns.map(t => {
             const copy = Object.assign({}, t);
+            if (copy.kept) {
+                copy.content = copy.kept;
+                delete copy.kept;
+            }
             if (copy.images) {
                 delete copy.images;
                 copy.content += "\n[There was a picture here]";
@@ -348,6 +358,27 @@ Singleton {
             return;
         }
         ask(question, Object.assign({ plain: true }, extra));
+    }
+
+    // Files or text dropped into the panel, sent with a question about them.
+    // attached: [{ name, kind, data, path }]
+    function askAbout(question, attached) {
+        if (busy)
+            return false;
+        const pictures = attached.filter(a => a.kind === "image");
+        const texts = attached.filter(a => a.kind !== "image");
+        const words = question.trim() || (attached.length === 1 ? "Explain briefly what this is and what it says." : "Explain briefly what these are and what they say.");
+        if (pictures.length > 0 && !canSee) {
+            const other = models.find(m => abilities[m]?.includes("vision"));
+            put(true, question.trim() || pictures[0].name, "text");
+            say(model + " cannot read pictures. " + (other ? "Click its name above and pick " + other + "." : "Install a model that can."));
+            return false;
+        }
+        return ask(words + texts.map(a => "\n\n--- " + a.name + (a.kind === "cut" ? " (only the first part)" : "") + " ---\n" + a.data).join(""), {
+            shown: question.trim() || "What is this?", plain: true, files: attached.map(a => a.name),
+            images: pictures.length > 0 ? pictures.map(a => a.data) : undefined,
+            kept: words + texts.map(a => "\n[" + a.name + " was attached here. Its content is not kept]").join("")
+        });
     }
 
     // The buttons beside something you copied.

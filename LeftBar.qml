@@ -17,6 +17,11 @@ Row {
         BarButton {
             icon: "spark"
             active: root.chatting
+            // Carrying a file over the star opens the panel, to drop it inside.
+            DropArea {
+                anchors.fill: parent
+                onEntered: if (!Ui.assistant) Ui.toggleAssistant(root.screenName)
+            }
             onClicked: Ui.toggleAssistant(root.screenName)
             Rectangle {
                 x: parent.width - 10

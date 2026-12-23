@@ -17,6 +17,9 @@ pkgs.mkShell {
     glib # moves files to the Trash
     xdg-utils # opens files
     udisks # USB drives
+    file
+    (pkgs.poppler-utils or pkgs.poppler_utils) # reads PDFs you give the assistant
+    unzip # and Word files
   ];
   # Video for the login screen.
   shellHook = ''

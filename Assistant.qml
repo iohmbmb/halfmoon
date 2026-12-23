@@ -1,4 +1,5 @@
 import QtQuick
+import "lib/logic.js" as Logic
 
 // Your own Ollama model, in a drawer on the left.
 Item {
@@ -7,6 +8,27 @@ Item {
     property string view: "chat"       // chat, models or chats
     property string deleting: ""       // the chat, or "all", waiting for a second click
     readonly property bool empty: Ollama.messages.count === 0
+    // Files dropped here and not sent yet: { name, kind, data, note }
+    property var attached: []
+    readonly property real floor: ask.y - (attached.length > 0 ? 46 : 0)
+
+    function attach(name, kind, data) {
+        if (attached.length >= 5)
+            return;
+        attached = attached.concat([{ name: name, kind: kind, data: data }]);
+        view = "chat";
+        field.forceActiveFocus();
+    }
+    // Takes what another window drops: files, or a piece of text.
+    function receive(drop) {
+        const paths = Logic.paths(drop.urls);
+        if (paths.length > 0) {
+            for (const p of paths.slice(0, 5))
+                Tools.readFile(p, (kind, data) => attach(p.split("/").pop(), kind, data));
+        } else if (drop.hasText && drop.text.trim() !== "") {
+            attach("Dropped text", drop.text.length > 24000 ? "cut" : "text", drop.text.slice(0, 24000));
+        }
+    }
 
     width: open ? 420 : 0
     visible: width > 0.5
@@ -29,8 +51,11 @@ Item {
     }
     function send() {
         view = "chat";
-        if (Ollama.ask(field.text))
+        const good = attached.filter(a => a.kind !== "error");
+        if (good.length > 0 ? Ollama.askAbout(field.text, good) : Ollama.ask(field.text)) {
             field.text = "";
+            attached = [];
+        }
     }
     function lookAtScreen() {
         const question = field.text.trim();
@@ -139,6 +164,7 @@ Item {
                     text: "New"
                     onClicked: {
                         Ollama.clear();
+                        root.attached = [];
                         root.view = "chat";
                         field.forceActiveFocus();
                     }
@@ -154,7 +180,7 @@ Item {
             // An empty chat
             Column {
                 x: 16
-                y: Math.max(112, 112 + (ask.y - 112 - height) / 2)
+                y: Math.max(112, 112 + (root.floor - 112 - height) / 2)
                 visible: root.view === "chat" && root.empty
                 spacing: 8
                 Label { font.pixelSize: Theme.px(21); font.weight: Font.Bold; text: "What do you need?" }
@@ -183,7 +209,7 @@ Item {
                     wrapMode: Text.WordWrap
                     topPadding: 8
                     font.pixelSize: Theme.px(13)
-                    text: "Or try: \"turn on night light\", \"open Firefox on workspace 3\", \"shut down\"."
+                    text: "Or drop a file here, or try \"turn on night light\", \"close Firefox\", \"shut down\"."
                     color: Theme.dim
                 }
             }
@@ -225,7 +251,7 @@ Item {
             Row {
                 id: tools
                 x: 16
-                y: ask.y - 48
+                y: root.floor - 48
                 visible: root.view === "chat" && !root.empty
                 spacing: 8
                 NamedButton { width: 124; icon: "screen"; text: "My screen"; onClicked: root.lookAtScreen() }
@@ -378,6 +404,52 @@ Item {
                 }
             }
 
+            // What you dropped, waiting for your question
+            ListView {
+                id: chips
+                x: 16
+                y: ask.y - 44
+                width: 388
+                height: 36
+                visible: root.attached.length > 0
+                orientation: ListView.Horizontal
+                spacing: 6
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.attached
+                delegate: Rectangle {
+                    id: chip
+                    required property var modelData
+                    required property int index
+                    readonly property bool bad: modelData.kind === "error"
+                    width: Math.min(bad ? 388 : 220, chipText.implicitWidth + 74)
+                    height: 36
+                    radius: 11
+                    color: Theme.raised
+                    Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: chip.modelData.kind === "image" ? "image" : "note"; size: 15; color: chip.bad ? Theme.warn : Theme.accent }
+                    Label {
+                        id: chipText
+                        x: 34
+                        width: parent.width - 70
+                        height: parent.height
+                        font.pixelSize: Theme.px(13)
+                        text: chip.modelData.name + (chip.bad ? ": " + chip.modelData.data : chip.modelData.kind === "cut" ? " (first part)" : "")
+                        color: chip.bad ? Theme.warn : Theme.text
+                        elide: Text.ElideRight
+                    }
+                    IconButton {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 28
+                        height: 28
+                        icon: "x"
+                        iconSize: 12
+                        onClicked: root.attached = root.attached.filter((_, i) => i !== chip.index)
+                    }
+                }
+            }
+
             // Message box
             Rectangle {
                 id: ask
@@ -392,7 +464,7 @@ Item {
                     x: 16
                     width: parent.width - 72
                     height: parent.height
-                    hint: "Ask, or tell me what to do"
+                    hint: root.attached.length > 0 ? "What about it?" : "Ask, or tell me what to do"
                     onAccepted: root.send()
                     Keys.onEscapePressed: {
                         if (root.view !== "chat")
@@ -411,6 +483,35 @@ Item {
                     active: true
                     icon: Ollama.busy ? "stop" : "send"
                     onClicked: Ollama.busy ? Ollama.stop() : root.send()
+                }
+            }
+
+            DropArea {
+                id: landing
+                anchors.fill: parent
+                onEntered: drag => {
+                    if (!drag.hasUrls && !drag.hasText)
+                        drag.accepted = false;
+                }
+                onDropped: drop => {
+                    root.receive(drop);
+                    drop.accept(Qt.CopyAction);
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 10
+                visible: landing.containsDrag
+                radius: 20
+                color: Qt.alpha(Theme.deep, 0.92)
+                border.width: 2
+                border.color: Theme.accent
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 12
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "down"; size: 34; color: Theme.accent }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: Theme.px(17); font.weight: Font.Bold; text: "Drop it here" }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Text, code, PDF, Word or pictures"; color: Theme.dim }
                 }
             }
         }

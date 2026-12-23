@@ -11,7 +11,10 @@ Column {
     readonly property bool clipboard: Ui.centerTab === "Clipboard"
     readonly property var found: Tools.copies.filter(c => c.text.toLowerCase().includes(search.text.toLowerCase()))
 
-    Component.onCompleted: Tools.loadCopies()
+    Component.onCompleted: {
+        Tools.loadCopies();
+        Notifs.look();
+    }
     // The bell opens on notifications again next time.
     Component.onDestruction: Ui.centerTab = "Notifications"
 
@@ -214,54 +217,109 @@ Column {
         visible: !root.clipboard
         width: parent.width
         spacing: 6
-        Repeater {
-            model: Notifs.list.slice(0, 5)
-            Item {
+        Rectangle {
+            visible: Notifs.rival !== ""
+            width: parent.width
+            height: warning.implicitHeight + 64
+            radius: 12
+            color: Theme.deep
+            Label {
+                id: warning
+                x: 14
+                y: 12
+                width: parent.width - 28
+                wrapMode: Text.Wrap
+                text: Notifs.rival + " is showing your notifications, so they do not arrive here."
+            }
+            TextButton {
+                x: 14
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 10
+                height: 32
+                size: 13
+                text: "Show them here instead"
+                onClicked: Notifs.takeOver()
+            }
+        }
+        ListView {
+            id: notes
+            visible: count > 0
+            width: parent.width
+            height: Math.min(contentHeight, 340)
+            spacing: 6
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.clipboard ? [] : Notifs.list
+            delegate: Press {
                 id: note
                 required property var modelData
-                width: root.width
-                height: 56
-                Press {
-                    anchors.fill: parent
-                    radius: 12
-                    idle: Theme.deep
-                    onClicked: Notifs.open(note.modelData)
-                    Icon {
-                        x: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "chat"
-                    }
-                    Label {
-                        x: 46
-                        y: 9
-                        width: note.width - 100
-                        text: Notifs.plain(note.modelData.summary) || note.modelData.appName
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                    Label {
-                        x: 46
-                        y: 29
-                        width: note.width - 100
-                        text: Notifs.plain(note.modelData.body) || note.modelData.appName
-                        font.pixelSize: Theme.px(13)
-                        color: Theme.dim
-                        elide: Text.ElideRight
+                readonly property var actions: Notifs.buttons(modelData)
+                width: ListView.view.width
+                height: (body.visible ? 62 : 48) + (actions.length > 0 ? 40 : 0)
+                radius: 12
+                idle: Theme.deep
+                onClicked: Notifs.open(modelData)
+                NoteArt { x: 12; y: body.visible ? 13 : 8; size: 32; note: note.modelData }
+                Label {
+                    x: 56
+                    y: body.visible ? 11 : 14
+                    width: note.width - 56 - hour.implicitWidth - 54
+                    text: Notifs.plain(note.modelData.summary) || note.modelData.appName
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Label {
+                    id: hour
+                    anchors.right: parent.right
+                    anchors.rightMargin: 46
+                    y: body.visible ? 12 : 15
+                    text: Notifs.when(note.modelData)
+                    font.pixelSize: Theme.px(12)
+                    color: Theme.dim
+                }
+                Label {
+                    id: body
+                    x: 56
+                    y: 32
+                    width: note.width - 106
+                    visible: text !== ""
+                    text: Notifs.plain(note.modelData.body)
+                    font.pixelSize: Theme.px(13)
+                    color: Theme.dim
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                }
+                Row {
+                    x: 56
+                    y: parent.height - 38
+                    spacing: 6
+                    Repeater {
+                        model: note.actions
+                        TextButton {
+                            required property var modelData
+                            height: 30
+                            size: 12
+                            width: Math.min(implicitWidth, 110)
+                            clip: true
+                            idle: Theme.raised
+                            text: modelData.text
+                            onClicked: Notifs.press(note.modelData, modelData)
+                        }
                     }
                 }
                 IconButton {
                     anchors.right: parent.right
-                    anchors.rightMargin: 8
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.rightMargin: 6
+                    y: 8
                     icon: "x"
                     iconSize: 14
-                    onClicked: note.modelData.dismiss()
+                    onClicked: Notifs.close(note.modelData)
                 }
             }
         }
         Label {
-            visible: Notifs.list.length === 0 || Notifs.list.length > 5
-            text: Notifs.list.length === 0 ? "Nothing new." : "And " + (Notifs.list.length - 5) + " more"
+            visible: Notifs.list.length === 0
+            text: "Nothing new."
             color: Theme.dim
         }
     }

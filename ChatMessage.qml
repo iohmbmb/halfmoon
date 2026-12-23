@@ -1,7 +1,7 @@
 import QtQuick
 
 // One line of the chat: what you said, what it answered, what it did, what it
-// wants to do, or the part of the screen it looked at.
+// wants to do, a file you gave it, or the part of the screen it looked at.
 Item {
     id: root
     required property bool mine
@@ -11,7 +11,7 @@ Item {
     readonly property bool answer: kind === "text" && !mine
 
     width: 380
-    height: kind === "text" ? bubble.height + (answer && body !== "" ? 34 : 0) : kind === "ask" ? card.height : kind === "picture" ? frame.height : 24
+    height: kind === "text" ? bubble.height + (answer && body !== "" ? 34 : 0) : kind === "ask" ? card.height : kind === "picture" ? frame.height : kind === "file" ? 36 : 24
 
     Rectangle {
         id: bubble
@@ -55,6 +55,18 @@ Item {
             copied.restart();
         }
         Timer { id: copied; interval: 1500 }
+    }
+
+    // A file you dropped.
+    Rectangle {
+        visible: root.kind === "file"
+        x: root.width - width
+        width: Math.min(300, fileName.implicitWidth + 50)
+        height: 36
+        radius: 11
+        color: Theme.deep
+        Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: "note"; size: 15; color: Theme.accent }
+        Label { id: fileName; x: 36; width: parent.width - 48; height: parent.height; font.pixelSize: Theme.px(13); text: root.body; elide: Text.ElideMiddle }
     }
 
     // Something it did.
