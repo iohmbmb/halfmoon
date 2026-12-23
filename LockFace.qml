@@ -91,12 +91,21 @@ Item {
     Dial {
         visible: root.main
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: Touch.tablet ? -160 : 0
         lock: root.lock
         shown: root.arrived
     }
 
+    // In tablet mode there is no other keyboard to type the password with.
+    LockKeys {
+        visible: Touch.tablet && !root.lock.opening
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - implicitHeight - 24
+        width: Math.min(root.width - 48, 980)
+        lock: root.lock
+    }
     Row {
-        visible: root.main
+        visible: root.main && !Touch.tablet
         opacity: root.lock.opening ? 0 : 1
         x: 32
         y: root.height - 78
@@ -112,7 +121,7 @@ Item {
         LockChip { visible: root.lock.practice; icon: "unlock"; text: "Practice: opens by itself in 30 seconds" }
     }
     PowerButtons {
-        visible: root.main
+        visible: root.main && !Touch.tablet
         opacity: root.lock.opening ? 0 : 1
         x: root.width - 32 - width
         y: root.height - 78

@@ -17,6 +17,8 @@ Singleton {
     property bool mixerWindow: false
     property bool networkWindow: false
     property bool filesWindow: false
+    property bool gesturesWindow: false
+    property bool locked: false
     property string osd: ""
 
     signal lockRequested()

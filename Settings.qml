@@ -20,6 +20,10 @@ Singleton {
     property alias lockProven: file.lockProven
     property alias model: file.model
     property alias writeIn: file.writeIn
+    property alias gestures: file.gestures
+    property alias touchAlways: file.touchAlways
+    property alias touchSense: file.touchSense
+    property alias touchKeyboard: file.touchKeyboard
     property alias writeNever: file.writeNever
     property alias filesList: file.filesList
     property alias filesHidden: file.filesHidden
@@ -46,6 +50,10 @@ Singleton {
             property var hiddenCalendars: []
             property var feeds: []             // [{ name, url }] connected in the Calendar window
             property string model: ""          // the one picked in the assistant
+            property var gestures: ({})        // the ones you changed: "swipe 3 left" -> what it does
+            property bool touchAlways: false   // gestures in laptop mode too
+            property real touchSense: 0.5
+            property int touchKeyboard: 300    // height of the on-screen keyboard
             property var writeIn: []           // folders the assistant may write in
             property var writeNever: []        // and those it is kept out of
             property bool filesList: false     // rows instead of tiles

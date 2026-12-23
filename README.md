@@ -72,7 +72,7 @@ for i = 1, 3 do hl.workspace_rule({ workspace = tostring(i), monitor = "DP-1", d
 for i = 4, 6 do hl.workspace_rule({ workspace = tostring(i), monitor = "HDMI-A-1", default = i == 4 }) end
 ```
 
-Any part of the shell can have a key: `qs ipc -c halfmoon call shell toggle weather`. Other panels for `shell toggle`: `workspaces`, `weather`, `system`, `sound`, `light`, `bluetooth`, `network`, `battery`, `center`. Also `shell clipboard`, `shell calendar`, `shell monitor`, `shell mixer`, `shell network` and `shell files`.
+Any part of the shell can have a key: `qs ipc -c halfmoon call shell toggle weather`. Other panels for `shell toggle`: `workspaces`, `weather`, `system`, `sound`, `light`, `bluetooth`, `network`, `battery`, `center`. Also `shell clipboard`, `shell calendar`, `shell monitor`, `shell mixer`, `shell network` `shell files`, `shell gestures` and `shell keyboard`.
 
 ## The lock screen
 
@@ -113,6 +113,24 @@ If it does not start, a plain text login takes its place. If the screen stays bl
 - Videos can be mp4, m4v, webm, mkv or mov. They play without sound.
 - If no video shows, a line at the bottom says why. The details are in the log: `/tmp/halfmoon-try.log` for the preview.
 - Colours follow the video, like Match does with a wallpaper.
+
+## Touch and tablet mode
+
+For a laptop that folds, such as the Framework Laptop 12. Only in that computer's configuration:
+
+```nix
+halfmoon.touch.enable = true;
+# Only for the Framework 12 with Intel Core Series 3:
+# halfmoon.touch.module = "pinctrl_intel_platform";
+```
+
+Then rebuild and restart the computer. Open "Gestures" in the launcher to choose what each one does, to practise them, or to use them in laptop mode too.
+
+- From the edge with one finger: up for the keyboard (again to hide it), down for the calendar, in from the left for the assistant, in from the right for the control centre.
+- With three fingers: left and right change workspace, up opens the launcher, down closes panels. Four fingers are free for you.
+- A small helper, `scripts/touch.c`, reads the touchscreen and the tablet switch. It has no access to your keyboards. It does not hold touches back, so the app under your fingers sees them too.
+- The keyboard is wvkbd. The lock screen has its own. The login screen has none, so log in before you fold it.
+- To check the switch: `sudo libinput debug-events`, fold the screen, and look for `SWITCH_TOGGLE`.
 
 ## The assistant
 

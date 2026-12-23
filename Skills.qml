@@ -15,12 +15,13 @@ import "lib/logic.js" as Logic
 Singleton {
     id: root
 
-    readonly property var windows: ({ calendar: "calendarWindow", monitor: "monitorWindow", mixer: "mixerWindow", network: "networkWindow", files: "filesWindow" })
+    readonly property var windows: ({ calendar: "calendarWindow", monitor: "monitorWindow", mixer: "mixerWindow", network: "networkWindow", files: "filesWindow", gestures: "gesturesWindow" })
     readonly property var switches: ({
         night_light: "night light", silent: "silent mode", stay_awake: "stay awake", mute: "mute",
         microphone_mute: "microphone mute", wifi: "Wi-Fi", bluetooth: "Bluetooth"
     })
 
+    function playPause() { (Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0])?.togglePlaying(); }
     function yes(v) { return v === true || /^(true|on|yes|1)$/i.test(String(v)); }
     function share(v) { return Math.max(0, Math.min(100, Math.round(Number(v)))); }
     function pick(list, query, name, extra) {

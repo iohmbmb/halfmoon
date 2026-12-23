@@ -31,6 +31,7 @@ Item {
         { name: "Mixer", note: "Shell app", icon: "sound", run: () => Ui.mixerWindow = true },
         { name: "Network", note: "Shell app", icon: "wifi", run: () => Ui.networkWindow = true },
         { name: "Files", note: "Shell app", icon: "file", run: () => Ui.filesWindow = true },
+        { name: "Gestures", note: "Shell app", icon: "gear", extra: "touch tablet keyboard", run: () => Ui.gesturesWindow = true },
         { name: "Assistant", note: "Side panel", icon: "spark", run: () => { Ui.assistantScreen = Ui.screen; Ui.assistant = true; } },
         { name: "Wallpaper", note: "Change the look", icon: "image", stay: true, run: () => Ui.panel = "wallpaper" }
     ]

@@ -49,6 +49,13 @@ ShellRoot {
         FilesWindow {}
     }
 
+    LazyLoader {
+        active: Ui.gesturesWindow
+        GesturesWindow {}
+    }
+    // Listens for gestures from the start.
+    readonly property bool touch: Touch.active
+
     // qs ipc -c halfmoon call shell toggle launcher
     IpcHandler {
         target: "shell"
@@ -61,6 +68,8 @@ ShellRoot {
         function mixer(): void { Ui.mixerWindow = !Ui.mixerWindow; }
         function network(): void { Ui.networkWindow = !Ui.networkWindow; }
         function files(): void { Ui.filesWindow = !Ui.filesWindow; }
+        function gestures(): void { Ui.gesturesWindow = !Ui.gesturesWindow; }
+        function keyboard(): void { Touch.perform("keyboard"); }
         function askScreen(): void { Ollama.explainScreen(""); }
         function lock(): void { Ui.lockRequested(); }
         // Opens by itself after 30 seconds, whatever happens.

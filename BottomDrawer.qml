@@ -15,7 +15,7 @@ Item {
     width: walls ? Math.min(1160, limit) : 660
     height: walls ? 322 : launcher.implicitHeight
     property real rise: open ? 1 : 0
-    y: parent.height + 30 - (height + 30) * rise
+    y: parent.height + 30 - (height + 30 + Touch.room) * rise
     visible: rise > 0.01
     Behavior on rise { Spring { duration: 380 } }
     Behavior on width { enabled: root.open; Spring { duration: 340 } }

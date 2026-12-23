@@ -15,6 +15,8 @@ Scope {
     property bool practice: false
     property string message: ""
 
+    Binding { target: Ui; property: "locked"; value: session.locked }
+
     function lock() { begin(!Settings.lockProven); }
     function practise() { begin(true); }
     function begin(asPractice) {

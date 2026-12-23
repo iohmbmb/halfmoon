@@ -27,6 +27,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "halfmoon"
     WlrLayershell.keyboardFocus: panel === "launcher" || panel === "wallpaper" ? WlrKeyboardFocus.Exclusive
+        // The on-screen keyboard types into whatever has the focus, so in tablet
+        // mode an open assistant holds on to it.
+        : (chatting || panel === "center") && Touch.tablet ? WlrKeyboardFocus.Exclusive
         : chatting || panel === "center" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // The assistant takes the keyboard when it opens and keeps it, wherever the
@@ -35,7 +38,7 @@ PanelWindow {
         id: keyboard
         windows: [win]
     }
-    onChattingChanged: keyboard.active = chatting && !Ui.carrying
+    onChattingChanged: keyboard.active = chatting && !Ui.carrying && !Touch.tablet
     Connections {
         target: Ui
         function onLetGo() { keyboard.active = false; }
@@ -116,8 +119,8 @@ PanelWindow {
         id: assistant
         open: win.chatting
         y: 66
-        height: parent.height - 96
-        onTouched: keyboard.active = true
+        height: parent.height - 96 - Touch.room
+        onTouched: keyboard.active = !Touch.tablet
     }
 
     BottomDrawer {
