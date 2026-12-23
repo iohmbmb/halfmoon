@@ -207,6 +207,20 @@ Singleton {
                 return "Opened " + (own ? a.name : entry.name);
             }
         },
+        write_file: {
+            about: "Write a text file in a folder the user allows. The user sees the whole file and must say yes. Give the complete text.",
+            needs: { path: { type: "string", description: "Complete path, such as ~/Documents/list.md" }, content: { type: "string" },
+                how: { type: "string", enum: ["new", "add", "replace"], description: "new: a file that does not exist. add: at the end of an existing file. replace: instead of an existing file, only if the user asks" } },
+            must: ["path", "content"],
+            care: a => "always",
+            refuse: a => Writer.plan(a).error ?? "",
+            card: a => {
+                const p = Writer.plan(a);
+                return { path: Writer.nice(p.path), how: p.how, size: p.size, text: p.text, outside: Ollama.outside };
+            },
+            says: a => (a.how === "add" ? "Add to " : a.how === "replace" ? "Replace " : "Write ") + Logic.oneLine(a.path, 160),
+            run: (a, done) => Writer.write(a, done)
+        },
         list_windows: {
             about: "List the open apps and which workspace each is on. Use it before closing something you are unsure about.",
             needs: {},
@@ -345,6 +359,7 @@ Singleton {
         { icon: "cal", title: "Calendar", note: "Reads your days and adds events.", tries: ["Am I free tomorrow?", "Add dentist on Friday at 15:00"] },
         { icon: "chip", title: "Your computer", note: "Heat, memory, battery and graphics card.", tries: ["How is my computer doing?"] },
         { icon: "power", title: "Lock and power", note: "Lock, log out, restart or shut down. It asks you first.", tries: ["Lock the screen", "Shut down"] },
+        { icon: "file", title: "Write files", note: "Only text, only in folders you choose, and only after you have seen the file and said yes.", tries: ["Write a packing list for the weekend"], folders: true },
         { icon: "note", title: "Read what you give it", note: "Drop files or text here, or use My screen and My copy. It can explain, translate, shorten or answer.", tries: [] }
     ]
 
@@ -358,6 +373,14 @@ Singleton {
     function mustAsk(name, args, outside) {
         const care = all[name].care(args);
         return care === "always" || (care === "outside" && outside);
+    }
+    // Some things are refused before you are even asked.
+    function refused(name, args) {
+        try {
+            return all[name].refuse ? all[name].refuse(args) : "";
+        } catch (e) {
+            return "it could not be checked";
+        }
     }
     function describe(name, args) { return all[name].says(args); }
     // Gives the result, or nothing when it takes a while: "done" then gets it.

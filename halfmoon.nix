@@ -40,6 +40,7 @@ in
       udisks # USB drives
       file
       curl # reads web pages
+      bubblewrap # the sandbox the assistant writes files in
       (pkgs.poppler-utils or pkgs.poppler_utils) # reads PDFs you give the assistant
       unzip # and Word files
     ];

@@ -5,7 +5,7 @@ import "lib/logic.js" as Logic
 Item {
     id: root
     property bool open: false
-    property string view: "chat"       // chat, models, chats or skills
+    property string view: "chat"       // chat, models, chats, skills, folders or pick
     property string deleting: ""       // the chat, or "all", waiting for a second click
     readonly property bool empty: Ollama.messages.count === 0
     // Files dropped here and not sent yet: { name, kind, data, note }
@@ -384,6 +384,14 @@ Item {
                                         topPadding: 4
                                         spacing: 6
                                         visible: skill.modelData.tries.length > 0
+                                        TextButton {
+                                            visible: skill.modelData.folders ?? false
+                                            height: 30
+                                            size: 13
+                                            active: true
+                                            text: Writer.allowed.length === 0 ? "Choose the folders" : "Your folders"
+                                            onClicked: root.show("folders")
+                                        }
                                         Repeater {
                                             model: skill.modelData.tries
                                             TextButton {
@@ -402,6 +410,148 @@ Item {
                             }
                         }
                     }
+                }
+            }
+
+            // Where it may write. Only a click here changes it.
+            Item {
+                x: 16
+                y: 116
+                width: 388
+                height: ask.y - y - 12
+                visible: root.view === "folders"
+                Heading { height: 26; text: "Where it may write" }
+                Flickable {
+                    y: 36
+                    width: parent.width
+                    height: parent.height - y - 50
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    contentWidth: width
+                    contentHeight: folderLists.implicitHeight
+                    Column {
+                        id: folderLists
+                        width: 388
+                        spacing: 6
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            bottomPadding: 6
+                            font.pixelSize: Theme.px(13)
+                            text: Writer.allowed.length === 0 ? "Nowhere yet. Choose a folder to begin." : "In these folders and the ones inside them. It still asks you for every file."
+                            color: Theme.dim
+                        }
+                        Repeater {
+                            model: Writer.allowed
+                            Rectangle {
+                                id: mayIn
+                                required property string modelData
+                                width: 388
+                                height: 44
+                                radius: 14
+                                color: Theme.deep
+                                Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "file"; size: 16; color: Theme.accent }
+                                Label { x: 40; width: parent.width - 86; height: parent.height; text: Writer.nice(mayIn.modelData) + (Writer.covered(mayIn.modelData) ? " (kept out below)" : ""); elide: Text.ElideMiddle }
+                                IconButton {
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    icon: "x"
+                                    iconSize: 13
+                                    onClicked: Writer.forget(mayIn.modelData)
+                                }
+                            }
+                        }
+                        Heading { height: 40; text: "Never here" }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            bottomPadding: 6
+                            font.pixelSize: Theme.px(13)
+                            text: "Folders to keep it out of, even inside an allowed one. Hidden folders, your system and everything not on the first list are always closed."
+                            color: Theme.dim
+                        }
+                        Repeater {
+                            model: Writer.keptOut
+                            Rectangle {
+                                id: mayNot
+                                required property string modelData
+                                width: 388
+                                height: 44
+                                radius: 14
+                                color: Theme.deep
+                                Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "lock"; size: 16; color: Theme.warn }
+                                Label { x: 40; width: parent.width - 86; height: parent.height; text: Writer.nice(mayNot.modelData); elide: Text.ElideMiddle }
+                                IconButton {
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    icon: "x"
+                                    iconSize: 13
+                                    onClicked: Writer.forget(mayNot.modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+                NamedButton {
+                    anchors.bottom: parent.bottom
+                    width: 388
+                    icon: "plus"
+                    text: "Choose a folder"
+                    onClicked: {
+                        Writer.problem = "";
+                        root.show("pick");
+                    }
+                }
+            }
+            // Choosing one
+            Item {
+                x: 16
+                y: 116
+                width: 388
+                height: ask.y - y - 12
+                visible: root.view === "pick"
+                FilesModel { id: browser }
+                Connections {
+                    target: Writer
+                    function onChosen() { if (root.view === "pick") root.show("folders"); }
+                }
+                IconButton { idle: Theme.raised; icon: "prev"; iconSize: 15; onClicked: browser.up() }
+                Label { x: 44; width: parent.width - 44; height: 34; font.weight: Font.Bold; text: Writer.nice(browser.path); elide: Text.ElideLeft }
+                ListView {
+                    id: folders
+                    y: 44
+                    width: parent.width
+                    height: parent.height - y - 88
+                    clip: true
+                    spacing: 2
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: browser.entries.filter(e => e.folder && !e.name.startsWith("."))
+                    delegate: ListRow {
+                        required property var modelData
+                        width: ListView.view.width
+                        icon: "file"
+                        text: modelData.name
+                        onClicked: browser.go(modelData.path)
+                    }
+                }
+                Label { y: 52; visible: folders.count === 0; text: "No folder inside this one."; color: Theme.dim }
+                Label {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 46
+                    width: parent.width
+                    height: 34
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Theme.px(13)
+                    text: Writer.problem !== "" ? Writer.problem + "." : "For the folder named at the top:"
+                    color: Writer.problem !== "" ? Theme.warn : Theme.dim
+                }
+                Row {
+                    anchors.bottom: parent.bottom
+                    spacing: 8
+                    TextButton { width: 190; height: 38; active: true; text: "Let it write here"; onClicked: Writer.choose(browser.path, false) }
+                    TextButton { width: 190; height: 38; text: "Never here"; onClicked: Writer.choose(browser.path, true) }
                 }
             }
 

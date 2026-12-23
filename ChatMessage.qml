@@ -11,7 +11,7 @@ Item {
     readonly property bool answer: kind === "text" && !mine
 
     width: 380
-    height: kind === "text" ? bubble.height + (answer && body !== "" ? 34 : 0) : kind === "ask" ? card.height : kind === "picture" ? frame.height : kind === "file" ? 36 : kind === "links" ? sources.implicitHeight : 24
+    height: kind === "text" ? bubble.height + (answer && body !== "" ? 34 : 0) : kind === "ask" ? card.height : kind === "picture" ? frame.height : kind === "file" ? 36 : kind === "links" ? sources.implicitHeight : kind === "write" ? sheet.height : 24
 
     Rectangle {
         id: bubble
@@ -138,6 +138,71 @@ Item {
             font.pixelSize: Theme.px(13)
             text: "Picture, not kept"
             color: Theme.dim
+        }
+    }
+
+    // A file it wants to write. You see all of it before you decide.
+    Rectangle {
+        id: sheet
+        readonly property var file: root.kind === "write" ? JSON.parse(root.body) : ({ path: "", how: "new", size: 0, text: "", outside: false })
+        readonly property bool open: root.reply === "" && Ollama.pending !== null
+        visible: root.kind === "write"
+        width: 380
+        height: about.implicitHeight + 28
+        radius: 16
+        color: Theme.deep
+        border.width: open ? 2 : 1
+        border.color: open ? Theme.accent : Theme.raised
+        Column {
+            id: about
+            x: 16
+            y: 14
+            width: 348
+            spacing: 8
+            Label {
+                width: parent.width
+                font.pixelSize: Theme.px(15)
+                font.weight: Font.Bold
+                text: ({ new: "Write this file?", add: "Add this to the end of the file?", replace: "Replace the file with this?" })[sheet.file.how] ?? ""
+            }
+            Label { width: parent.width; mono: true; font.pixelSize: Theme.px(13); wrapMode: Text.WrapAnywhere; text: sheet.file.path; color: Theme.accent }
+            Label {
+                width: parent.width
+                visible: sheet.open && sheet.file.outside
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.px(13)
+                text: "This chat holds text from web pages, files or other places. Read it before you say yes."
+                color: Theme.warn
+            }
+            Rectangle {
+                width: parent.width
+                height: Math.min(sheet.open ? 240 : 90, whole.implicitHeight + 20)
+                radius: 10
+                color: Theme.panel
+                Flickable {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    contentWidth: width
+                    contentHeight: whole.implicitHeight
+                    Label { id: whole; width: parent.width; mono: true; font.pixelSize: Theme.px(12); wrapMode: Text.WrapAnywhere; text: sheet.file.text }
+                }
+            }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.px(13)
+                text: sheet.open ? sheet.file.text.split("\n").length + " lines. Scroll to read all of it." + (sheet.file.how === "replace" ? " The old version is kept beside it." : "")
+                    : root.reply === "yes" ? "You said yes." : root.reply === "failed" ? "You said yes, but it did not work." : "You said no. Nothing was written."
+                color: Theme.dim
+            }
+            Row {
+                visible: sheet.open
+                spacing: 8
+                TextButton { width: 170; height: 38; active: true; text: "Yes"; onClicked: Ollama.decide(true) }
+                TextButton { width: 170; height: 38; text: "No"; onClicked: Ollama.decide(false) }
+            }
         }
     }
 

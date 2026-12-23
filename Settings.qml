@@ -19,6 +19,8 @@ Singleton {
     property alias feeds: file.feeds
     property alias lockProven: file.lockProven
     property alias model: file.model
+    property alias writeIn: file.writeIn
+    property alias writeNever: file.writeNever
     property alias filesList: file.filesList
     property alias filesHidden: file.filesHidden
     property alias greeterUser: file.greeterUser
@@ -44,6 +46,8 @@ Singleton {
             property var hiddenCalendars: []
             property var feeds: []             // [{ name, url }] connected in the Calendar window
             property string model: ""          // the one picked in the assistant
+            property var writeIn: []           // folders the assistant may write in
+            property var writeNever: []        // and those it is kept out of
             property bool filesList: false     // rows instead of tiles
             property bool filesHidden: false
             property string greeterUser: ""

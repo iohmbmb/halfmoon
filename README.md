@@ -122,7 +122,13 @@ It needs a model that can use tools to act, and one that can see for pictures. T
 - **Skills**, at the top of the panel, lists all of it with examples to click.
 - **Web search** goes through SearXNG, which runs on your computer and is reachable only from it. The search words still go to the search engines it asks. It reads only pages it found or links you typed, shows its sources, and asks first in a chat that holds your files, your calendar or something you copied. `halfmoon.search = false;` turns the service off.
 - **The keyboard** goes to the assistant when it opens and stays there until you click elsewhere.
-- **It cannot** run commands or change files. The list is in `Skills.qml`.
+- **It can write text files**, only in folders you choose under Skills, Write files, Choose the folders.
+  - Every file is shown to you in full first, and is written only if you say yes.
+  - "Never here" keeps it out of a folder, even inside an allowed one. Your whole home, hidden folders, system folders and links to other places can never be used.
+  - It never overwrites without keeping the old version as `name (old)`, never makes a program, and never touches hidden files.
+  - The writing runs in a sandbox (bubblewrap) that holds only the chosen folder. Without the sandbox it refuses.
+  - Avoid choosing a folder whose files your system runs or builds, such as a NixOS configuration.
+- **It cannot** run commands, or read, move or delete files by itself. The list is in `Skills.qml`.
 - **Drop** up to five files or a piece of text into it, then ask. It reads text, code, PDF (40 pages), Word, and pictures if the model sees them. Only the first part of a long file fits. Carrying a file over the star opens the panel.
 - **Closing** asks the app nicely, so it can still offer to save. It asks you first for a terminal, or for more than one window.
 - **It asks first** before restarting, shutting down, logging out or turning Bluetooth off. In a chat that holds copied text, a picture or another calendar's events, it asks before most other actions too.
