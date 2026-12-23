@@ -35,6 +35,8 @@ Copy `config.example.json` to `~/.config/halfmoon/config.json` and change what y
 | `latitude`, `longitude` | For the weather. Paris by default |
 | `wallpapers` | Folder of pictures |
 | `ollamaUrl`, `model` | On the laptop, this can point to the desktop. An empty model means the first one installed. The one you pick in the assistant wins over this |
+| `languages` | Translate goes to the first, or from the first to the second. `["English", "French"]` by default |
+| `context` | How much of a chat the model keeps in mind, 8192 by default. More uses more video memory |
 | `calendars` | `[{ "name": "Work", "url": "https://....ics" }]`. Easier: "Connect a calendar" in the Calendar window |
 | `hotEdge` | `false` stops the bottom edge from opening the launcher |
 | `font`, `mono` | Figtree and IBM Plex Mono by default |
@@ -109,6 +111,16 @@ If it does not start, a plain text login takes its place. If the screen stays bl
 - Videos can be mp4, m4v, webm, mkv or mov. They play without sound.
 - If no video shows, a line at the bottom says why. The details are in the log: `/tmp/halfmoon-try.log` for the preview.
 - Colours follow the video, like Match does with a wallpaper.
+
+## The assistant
+
+It needs a model that can use tools to act, and one that can see for pictures. The list of models says which "Does things" and which "Sees pictures".
+
+- **It can:** switch night light, silent, stay awake, mute, Wi-Fi and Bluetooth; set volume, microphone and brightness; choose the sound device; control music; open apps and workspaces; read and add to your calendar; check the computer; lock, log out, restart and shut down.
+- **It cannot** run commands or touch files. The list is in `Skills.qml`.
+- **It asks first** before restarting, shutting down, logging out or turning Bluetooth off. In a chat that holds copied text, a picture or another calendar's events, it asks before most other actions too.
+- **Chats** are saved on this computer, up to 100, in `chats.json` in `~/.local/state/quickshell`. They include text you had it explain. Pictures are not kept.
+- To explain part of the screen with a key: `qs ipc -c halfmoon call shell askScreen`
 
 ## Good to know
 

@@ -65,10 +65,6 @@ Singleton {
         osd = kind;
         osdTimer.restart();
     }
-    function inTerminal(command) {
-        Quickshell.execDetached([Config.terminal, "-e", "sh", "-c", command + "; printf '\\nPress Enter to close'; read -r _"]);
-    }
-
     Timer {
         id: osdTimer
         interval: 1300

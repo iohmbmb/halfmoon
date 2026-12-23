@@ -61,6 +61,7 @@ ShellRoot {
         function mixer(): void { Ui.mixerWindow = !Ui.mixerWindow; }
         function network(): void { Ui.networkWindow = !Ui.networkWindow; }
         function files(): void { Ui.filesWindow = !Ui.filesWindow; }
+        function askScreen(): void { Ollama.explainScreen(""); }
         function lock(): void { Ui.lockRequested(); }
         // Opens by itself after 30 seconds, whatever happens.
         function practiceLock(): void { Ui.practiceRequested(); }

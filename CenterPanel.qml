@@ -149,24 +149,58 @@ Column {
         id: copies
         visible: root.clipboard && count > 0
         width: parent.width
-        height: Math.min(6, count) * 40
+        property string opened: ""      // the line whose buttons are showing
+        height: Math.min(6, count) * 40 + (opened !== "" ? 42 : 0)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: root.clipboard ? root.found : []
-        delegate: Press {
+        delegate: Item {
             id: copy
             required property var modelData
+            readonly property bool picture: modelData.text.startsWith("Image, ")
+            readonly property bool opened: copies.opened === modelData.line
             width: ListView.view.width
-            height: 38
-            onClicked: Tools.copyAgain(modelData.line)
-            Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: copy.modelData.text.startsWith("Image, ") ? "image" : "clip"; size: 16 }
-            Label {
-                x: 40
-                width: copy.width - 52
-                anchors.verticalCenter: parent.verticalCenter
-                text: copy.modelData.text
-                elide: Text.ElideRight
-                maximumLineCount: 1
+            height: opened ? 82 : 40
+            Press {
+                width: parent.width
+                height: 38
+                onClicked: Tools.copyAgain(copy.modelData.line)
+                Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: copy.picture ? "image" : "clip"; size: 16 }
+                Label {
+                    x: 40
+                    width: copy.width - 88
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: copy.modelData.text
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                }
+            }
+            // What the assistant can do with it.
+            IconButton {
+                x: parent.width - 38
+                y: 2
+                icon: "spark"
+                iconSize: 16
+                idle: Theme.raised
+                active: copy.opened
+                onClicked: copies.opened = copy.opened ? "" : copy.modelData.line
+            }
+            Row {
+                visible: copy.opened
+                x: 4
+                y: 41
+                spacing: 4
+                Repeater {
+                    model: copy.picture ? Ollama.quick.slice(4) : Ollama.quick
+                    TextButton {
+                        required property var modelData
+                        height: 34
+                        size: 12
+                        width: copy.picture ? implicitWidth : 72
+                        text: modelData.name
+                        onClicked: Ollama.quickly(modelData, copy.modelData)
+                    }
+                }
             }
         }
     }

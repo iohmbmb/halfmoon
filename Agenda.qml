@@ -24,14 +24,14 @@ Singleton {
         Settings.hiddenCalendars = visible(name) ? Settings.hiddenCalendars.concat([name]) : Settings.hiddenCalendars.filter(n => n !== name);
     }
     function on(date) { return (days[Logic.key(date)] ?? []).filter(e => visible(e.calendar)); }
-    function add(date, title) {
+    function add(date, title, minutes) {
         if (title.trim() !== "")
-            Settings.events = Settings.events.concat([{ day: Logic.key(date), title: title.trim() }]);
+            Settings.events = Settings.events.concat([{ day: Logic.key(date), title: title.trim(), minutes: minutes ?? -1 }]);
     }
     function remove(event) {
         let gone = false;
         Settings.events = Settings.events.filter(e => {
-            const hit = !gone && e.day === event.day && e.title === event.title;
+            const hit = !gone && e.day === event.day && e.title === event.title && (e.minutes ?? -1) === event.minutes;
             gone = gone || hit;
             return !hit;
         });
@@ -53,7 +53,7 @@ Singleton {
             day: e.day, title: e.title, minutes: e.minutes, time: clock(e.minutes), calendar: calendar
         });
         for (const e of Settings.events)
-            put({ day: e.day, title: e.title, minutes: -1 }, "Mine");
+            put({ day: e.day, title: e.title, minutes: e.minutes ?? -1 }, "Mine");
         for (const name in feeds)
             for (const e of Logic.parseIcs(feeds[name], from, to))
                 put(e, name);

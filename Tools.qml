@@ -93,6 +93,100 @@ Singleton {
         }
     }
 
+    // The whole of something copied, not only its first line. Pictures come as base64.
+    function readCopy(line, image, done) {
+        reader.done = done;
+        reader.command = ["sh", "-c", 'printf "%s" "$1" | cliphist decode' + (image ? " | base64 -w 0" : ""), "_", line];
+        reader.running = true;
+    }
+    Process {
+        id: reader
+        property var done: null
+        stdout: StdioCollector { onStreamFinished: if (text !== "" && reader.done) reader.done(text) }
+    }
+    // Lets you select a part of the screen. Nothing happens if you press Escape.
+    function look(done) {
+        looker.done = done;
+        looker.running = true;
+    }
+    Process {
+        id: looker
+        property var done: null
+        // The picture stays in memory-backed storage and is replaced by the next one.
+        command: ["sh", "-c", 'sleep 0.2; area=$(slurp) || exit 1; umask 077; file="$1/halfmoon-look-$(date +%s%N).png"; grim -g "$area" "$file" && echo "$file" && base64 -w 0 "$file"', "_", root.runtime]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const cut = text.indexOf("\n");
+                if (cut > 0 && looker.done) {
+                    root.forgetLook();
+                    looker.done(text.slice(cut + 1).trim(), text.slice(0, cut));
+                }
+            }
+        }
+    }
+    property string looked: ""
+    function forgetLook() {
+        if (looked !== "")
+            Quickshell.execDetached(["rm", "-f", "--", looked]);
+        looked = "";
+    }
+
+    function launch(entry) {
+        if (entry.runInTerminal)
+            Quickshell.execDetached({ command: [Config.terminal, "-e"].concat(entry.command), workingDirectory: entry.workingDirectory });
+        else
+            entry.execute();
+    }
+
+    // Rebuilds in a terminal and remembers what it said, to explain a failure.
+    property bool rebuildFailed: false
+    readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") ?? "/tmp"
+    readonly property string rebuildLog: runtime + "/halfmoon-rebuild.log"
+    function rebuild() {
+        rebuildFailed = false;
+        Quickshell.execDetached([Config.terminal, "-e", "bash", Quickshell.shellPath("scripts/rebuild.sh"), Config.rebuild, rebuildLog]);
+        waiting.left = 3600;
+        waiting.restart();
+    }
+    Timer {
+        id: waiting
+        property int left: 0
+        interval: 3000
+        repeat: true
+        onTriggered: {
+            if (left-- <= 0)
+                stop();
+            else
+                outcome.running = true;
+        }
+    }
+    Process {
+        id: outcome
+        command: ["cat", root.rebuildLog + ".done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim() === "" || !waiting.running)
+                    return;
+                waiting.stop();
+                root.rebuildFailed = text.trim() !== "0";
+                if (root.rebuildFailed)
+                    Notifs.say("flake", "The rebuild failed", "Click to see what the error means", () => Ollama.explainRebuild());
+                else
+                    Notifs.say("flake", "The rebuild is done", "Your new generation is ready", () => {});
+            }
+        }
+    }
+    function readRebuild(done) {
+        failure.done = done;
+        failure.running = true;
+    }
+    Process {
+        id: failure
+        property var done: null
+        command: ["sh", "-c", 'tail -n 150 "$1" | sed "s/$(printf "\\033")\\[[0-9;]*[A-Za-z]//g" | tail -c 7000', "_", root.rebuildLog]
+        stdout: StdioCollector { onStreamFinished: if (text !== "" && failure.done) failure.done(text) }
+    }
+
     function power(action) {
         Ui.close();
         if (action === "lock")

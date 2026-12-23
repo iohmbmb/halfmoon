@@ -4,22 +4,65 @@ import QtQuick
 Item {
     id: root
     property bool open: false
+    property string view: "chat"       // chat, models or chats
+    property string deleting: ""       // the chat, or "all", waiting for a second click
+    readonly property bool empty: Ollama.messages.count === 0
 
     width: open ? 420 : 0
     visible: width > 0.5
     Behavior on width { Spring { duration: 380 } }
-    property bool choosing: false     // the list of models is open
     onOpenChanged: {
-        choosing = false;
+        view = "chat";
         if (open) {
             Ollama.find();
+            Tools.loadCopies();
             field.forceActiveFocus();
         }
     }
 
+    function show(name) {
+        view = view === name ? "chat" : name;
+        deleting = "";
+        if (view === "models")
+            Ollama.find();
+        field.forceActiveFocus();
+    }
     function send() {
-        Ollama.ask(field.text);
+        view = "chat";
+        if (Ollama.ask(field.text))
+            field.text = "";
+    }
+    function lookAtScreen() {
+        const question = field.text.trim();
         field.text = "";
+        view = "chat";
+        Ollama.explainScreen(question);
+    }
+    function lookAtCopy() {
+        view = "chat";
+        Ollama.explainCopy();
+    }
+    function lookAtDay() {
+        view = "chat";
+        Ollama.ask("What is on my calendar today and tomorrow?", { shown: "What is on my day?", needsTools: true });
+    }
+    function lookAtComputer() {
+        view = "chat";
+        Ollama.ask("How is my computer doing?", { needsTools: true });
+    }
+    function abilities(name) {
+        const can = Ollama.abilities[name];
+        if (!can)
+            return "";
+        const acts = can.includes("tools");
+        const sees = can.includes("vision");
+        return acts && sees ? "Does things, sees pictures" : acts ? "Does things" : sees ? "Sees pictures" : "Only talks";
+    }
+
+    Timer {
+        running: root.deleting !== ""
+        interval: 4000
+        onTriggered: root.deleting = ""
     }
 
     Corner {
@@ -44,58 +87,108 @@ Item {
             width: 420
             height: parent.height
 
-            Icon { x: 20; y: 18; name: "spark"; size: 20 }
-            Heading { x: 52; y: 10; text: "Assistant" }
-            // Click the name to pick another model.
-            Press {
-                id: chooser
-                x: 44
-                y: 28
-                width: Math.min(230, current.implicitWidth + 34)
-                height: 24
-                radius: 8
-                idle: root.choosing ? Theme.raised : "transparent"
-                onClicked: {
-                    Ollama.find();
-                    root.choosing = !root.choosing;
-                }
-                Label {
-                    id: current
-                    x: 8
-                    width: parent.width - 34
-                    height: parent.height
-                    font.pixelSize: Theme.px(12)
-                    text: !Ollama.reachable ? "Ollama is not running" : Ollama.model !== "" ? Ollama.model : "No model installed"
-                    color: Theme.dim
-                    elide: Text.ElideRight
-                }
-                Icon {
-                    x: parent.width - 20
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "down"
-                    size: 12
-                    color: Theme.dim
-                }
-            }
+            // Header
+            Icon { x: 16; y: 23; name: "spark"; size: 20; color: Theme.accent }
+            Heading { x: 46; y: 14; height: 38; text: "Assistant" }
             Row {
                 anchors.right: parent.right
-                anchors.rightMargin: 12
-                y: 11
-                spacing: 6
+                anchors.rightMargin: 16
+                y: 16
+                spacing: 8
                 TextButton {
                     height: 34
-                    size: 13
                     active: Settings.docked
                     text: Settings.docked ? "Docked" : "Dock"
                     onClicked: Settings.docked = !Settings.docked
                 }
                 IconButton {
+                    idle: Theme.raised
                     icon: "x"
                     iconSize: 15
                     onClicked: Ui.assistant = false
                 }
             }
+            Press {
+                x: 16
+                y: 62
+                width: buttons.x - x - 8
+                height: 38
+                radius: 11
+                idle: Theme.raised
+                active: root.view === "models"
+                onClicked: root.show("models")
+                Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: "chip"; size: 16; color: root.view === "models" ? Theme.ink : Theme.dim }
+                Label {
+                    x: 36
+                    width: parent.width - 62
+                    height: parent.height
+                    font.weight: Font.DemiBold
+                    text: !Ollama.reachable ? "Ollama is off" : Ollama.model !== "" ? Ollama.model : "No model"
+                    color: root.view === "models" ? Theme.ink : Theme.text
+                    elide: Text.ElideRight
+                }
+                Icon { x: parent.width - 24; anchors.verticalCenter: parent.verticalCenter; name: "down"; size: 14; color: root.view === "models" ? Theme.ink : Theme.dim }
+            }
+            Row {
+                id: buttons
+                x: parent.width - width - 16
+                y: 62
+                spacing: 8
+                NamedButton {
+                    icon: "plus"
+                    text: "New"
+                    onClicked: {
+                        Ollama.clear();
+                        root.view = "chat";
+                        field.forceActiveFocus();
+                    }
+                }
+                NamedButton {
+                    icon: "chat"
+                    text: "Chats"
+                    active: root.view === "chats"
+                    onClicked: root.show("chats")
+                }
+            }
 
+            // An empty chat
+            Column {
+                x: 16
+                y: Math.max(112, 112 + (ask.y - 112 - height) / 2)
+                visible: root.view === "chat" && root.empty
+                spacing: 8
+                Label { font.pixelSize: Theme.px(21); font.weight: Font.Bold; text: "What do you need?" }
+                Label {
+                    width: 388
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.2
+                    bottomPadding: 8
+                    text: !Ollama.reachable ? "Ollama is not answering at " + Config.ollamaUrl + ". Start it to begin."
+                        : "Type a question, tell me to do something, or start with one of these."
+                    color: Theme.dim
+                }
+                StartCard { icon: "screen"; title: "Explain my screen"; note: "Select an area, then read what it means"; onClicked: root.lookAtScreen() }
+                StartCard { icon: "clip"; title: "Explain what I copied"; note: Tools.copies.length > 0 ? Tools.copies[0].text : "Nothing copied yet"; onClicked: root.lookAtCopy() }
+                StartCard { icon: "cal"; title: "What is on my day?"; note: "Reads your calendar"; onClicked: root.lookAtDay() }
+                StartCard { icon: "chip"; title: "How is my computer doing?"; note: "Heat, memory, graphics card"; onClicked: root.lookAtComputer() }
+                StartCard {
+                    visible: Tools.rebuildFailed
+                    icon: "flake"
+                    title: "Explain the rebuild error"
+                    note: "Your last rebuild failed"
+                    onClicked: Ollama.explainRebuild()
+                }
+                Label {
+                    width: 388
+                    wrapMode: Text.WordWrap
+                    topPadding: 8
+                    font.pixelSize: Theme.px(13)
+                    text: "Or try: \"turn on night light\", \"open Firefox on workspace 3\", \"shut down\"."
+                    color: Theme.dim
+                }
+            }
+
+            // The chat
             Flickable {
                 id: list
                 // Follows the answer only while you are at the bottom. Scroll
@@ -103,156 +196,221 @@ Item {
                 property bool follow: true
                 readonly property real end: Math.max(0, contentHeight - height)
                 x: 16
-                y: 64
+                y: 112
                 width: 388
-                height: ideas.y - y - 10
+                height: tools.y - y - 12
+                visible: root.view === "chat" && !root.empty
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 contentWidth: width
-                contentHeight: thread.implicitHeight
+                contentHeight: Math.max(height, thread.implicitHeight)
                 onContentYChanged: follow = contentY >= end - 20
                 onEndChanged: if (follow) contentY = end
-
                 Column {
                     id: thread
-                    width: 388
+                    width: 380
+                    y: Math.max(0, list.height - implicitHeight)
                     spacing: 10
                     Repeater {
-                        id: messages
                         model: Ollama.messages
                         // Asking something always brings you to the bottom.
                         onItemAdded: {
                             list.follow = true;
                             list.contentY = list.end;
                         }
-                        Item {
-                            id: message
-                            required property bool mine
-                            required property string body
-                            width: 388
-                            height: bubble.height
-                            Rectangle {
-                                id: bubble
-                                x: message.mine ? 388 - width : 0
-                                width: Math.min(330, words.implicitWidth + 28)
-                                height: words.implicitHeight + 20
-                                radius: 16
-                                color: message.mine ? Theme.raised : Theme.deep
-                                TextEdit {
-                                    id: words
-                                    x: 14
-                                    y: 10
-                                    width: 302
-                                    readOnly: true
-                                    selectByMouse: true
-                                    wrapMode: TextEdit.Wrap
-                                    textFormat: message.mine ? TextEdit.PlainText : TextEdit.MarkdownText
-                                    text: message.body !== "" ? message.body : "Thinking..."
-                                    color: message.body !== "" ? Theme.text : Theme.dim
-                                    selectionColor: Theme.accent
-                                    selectedTextColor: Theme.ink
-                                    font.family: Config.font
-                                    font.pixelSize: Theme.px(14)
+                        ChatMessage {}
+                    }
+                }
+            }
+            Row {
+                id: tools
+                x: 16
+                y: ask.y - 48
+                visible: root.view === "chat" && !root.empty
+                spacing: 8
+                NamedButton { width: 124; icon: "screen"; text: "My screen"; onClicked: root.lookAtScreen() }
+                NamedButton { width: 124; icon: "clip"; text: "My copy"; onClicked: root.lookAtCopy() }
+                NamedButton { width: 124; icon: "cal"; text: "My day"; onClicked: root.lookAtDay() }
+            }
+
+            // Your models
+            Item {
+                x: 16
+                y: 116
+                width: 388
+                height: ask.y - y - 12
+                visible: root.view === "models"
+                Heading { height: 26; text: "Your models" }
+                ListView {
+                    y: 34
+                    width: parent.width
+                    height: parent.height - y - 44
+                    clip: true
+                    spacing: 6
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: Ollama.installed
+                    delegate: Press {
+                        id: one
+                        required property var modelData
+                        readonly property bool on: modelData.name === Ollama.model
+                        width: ListView.view.width
+                        height: 62
+                        radius: 14
+                        idle: on ? Theme.raised : Theme.deep
+                        onClicked: {
+                            Ollama.choose(modelData.name);
+                            root.show("chat");
+                        }
+                        Label { x: 14; y: 11; width: parent.width - 110; font.pixelSize: Theme.px(15); font.weight: Font.Bold; text: one.modelData.name; elide: Text.ElideRight }
+                        Label {
+                            x: 14
+                            y: 34
+                            width: parent.width - 110
+                            font.pixelSize: Theme.px(13)
+                            text: [root.abilities(one.modelData.name), Ollama.inMemory.includes(one.modelData.name) ? "loaded" : ""].filter(t => t !== "").join(", ")
+                            color: Theme.dim
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            mono: true
+                            font.pixelSize: Theme.px(13)
+                            text: one.modelData.gb.toFixed(1) + " GB"
+                            color: Theme.dim
+                        }
+                    }
+                }
+                Label {
+                    y: 40
+                    visible: Ollama.installed.length === 0
+                    text: Ollama.reachable ? "No model installed yet." : "Start Ollama to see your models."
+                    color: Theme.dim
+                }
+                Label {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Theme.px(12)
+                    text: "\"Does things\" is needed to control the desktop. \"Sees pictures\" is needed to explain your screen."
+                    color: Theme.dim
+                }
+            }
+
+            // Saved chats
+            Item {
+                x: 16
+                y: 116
+                width: 388
+                height: ask.y - y - 12
+                visible: root.view === "chats"
+                Heading { height: 34; text: "Saved chats" }
+                TextButton {
+                    anchors.right: parent.right
+                    visible: Chats.list.length > 0
+                    height: 34
+                    size: 13
+                    active: root.deleting === "all"
+                    text: active ? "Delete every chat?" : "Delete all"
+                    onClicked: {
+                        if (!active) {
+                            root.deleting = "all";
+                            return;
+                        }
+                        root.deleting = "";
+                        Ollama.clear();
+                        Chats.removeAll();
+                    }
+                }
+                ListView {
+                    y: 42
+                    width: parent.width
+                    height: parent.height - y
+                    clip: true
+                    spacing: 6
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: Chats.list
+                    delegate: Item {
+                        id: past
+                        required property var modelData
+                        width: ListView.view.width
+                        height: 56
+                        Press {
+                            width: parent.width - 84
+                            height: parent.height
+                            radius: 14
+                            idle: past.modelData.id === Ollama.chatId ? Theme.raised : Theme.deep
+                            onClicked: {
+                                Ollama.openChat(past.modelData.id);
+                                root.view = "chat";
+                                field.forceActiveFocus();
+                            }
+                            Label { x: 12; y: 8; width: parent.width - 24; font.weight: Font.DemiBold; text: past.modelData.title; elide: Text.ElideRight; maximumLineCount: 1 }
+                            Label { x: 12; y: 31; font.pixelSize: Theme.px(13); text: Qt.formatDateTime(new Date(past.modelData.time), "d MMM, HH:mm"); color: Theme.dim }
+                        }
+                        TextButton {
+                            anchors.right: parent.right
+                            width: 78
+                            height: parent.height
+                            radius: 14
+                            size: 13
+                            active: root.deleting === past.modelData.id
+                            text: active ? "Sure?" : "Delete"
+                            onClicked: {
+                                if (active) {
+                                    root.deleting = "";
+                                    Ollama.removeChat(past.modelData.id);
+                                } else {
+                                    root.deleting = past.modelData.id;
                                 }
                             }
                         }
                     }
                 }
-            }
-            Label {
-                anchors.centerIn: list
-                visible: messages.count === 0
-                text: Ollama.reachable ? "Ask me anything. It stays between you and your model." : "Start Ollama to begin."
-                color: Theme.dim
-                font.pixelSize: Theme.px(13)
+                Label {
+                    y: 48
+                    width: parent.width
+                    visible: Chats.list.length === 0
+                    wrapMode: Text.WordWrap
+                    text: "No saved chat. Your next one is saved here by itself."
+                    color: Theme.dim
+                }
             }
 
-            Row {
-                id: ideas
-                x: 16
-                anchors.bottom: ask.top
-                anchors.bottomMargin: 10
-                spacing: 6
-                TextButton { height: 32; size: 13; text: "Explain what I copied"; onClicked: Ollama.askAboutCopy("Explain this briefly:") }
-                TextButton { height: 32; size: 13; text: "Fix it"; onClicked: Ollama.askAboutCopy("Find what is wrong here and show the corrected version:") }
-                TextButton { height: 32; size: 13; text: "New chat"; onClicked: Ollama.clear() }
-            }
+            // Message box
             Rectangle {
                 id: ask
-                x: 14
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 14
-                width: 392
-                height: 52
-                radius: 14
+                x: 16
+                y: parent.height - 70
+                width: 388
+                height: 54
+                radius: 16
                 color: Theme.deep
                 Field {
                     id: field
                     x: 16
                     width: parent.width - 72
                     height: parent.height
-                    hint: "Ask your local model"
+                    hint: "Ask, or tell me what to do"
                     onAccepted: root.send()
-                    Keys.onEscapePressed: root.choosing ? root.choosing = false : Ui.assistant = false
+                    Keys.onEscapePressed: {
+                        if (root.view !== "chat")
+                            root.view = "chat";
+                        else
+                            Ui.assistant = false;
+                    }
                 }
                 IconButton {
                     anchors.right: parent.right
-                    anchors.rightMargin: 6
+                    anchors.rightMargin: 7
                     anchors.verticalCenter: parent.verticalCenter
                     width: 40
                     height: 40
+                    radius: 12
                     active: true
                     icon: Ollama.busy ? "stop" : "send"
                     onClicked: Ollama.busy ? Ollama.stop() : root.send()
-                }
-            }
-
-            // The list of models, over the chat.
-            Item {
-                anchors.fill: parent
-                anchors.topMargin: 58
-                visible: root.choosing
-                TapHandler {
-                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: root.choosing = false
-                }
-                Rectangle {
-                    x: 14
-                    y: 4
-                    width: 392
-                    height: Math.min(parent.height - 90, Math.max(1, Ollama.installed.length) * 40 + 12)
-                    radius: 14
-                    color: Theme.deep
-                    border.width: 1
-                    border.color: Theme.raised
-                    ListView {
-                        id: models
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: Ollama.installed
-                        delegate: ListRow {
-                            required property var modelData
-                            width: ListView.view.width
-                            height: 40
-                            icon: "chip"
-                            text: modelData.name
-                            note: (Ollama.inMemory.includes(modelData.name) ? "Loaded, " : "") + modelData.gb.toFixed(1) + " GB"
-                            chosen: modelData.name === Ollama.model
-                            onClicked: {
-                                Ollama.choose(modelData.name);
-                                root.choosing = false;
-                                field.forceActiveFocus();
-                            }
-                        }
-                    }
-                    Label {
-                        anchors.centerIn: parent
-                        visible: Ollama.installed.length === 0
-                        text: Ollama.reachable ? "No model installed yet." : "Start Ollama to see your models."
-                        color: Theme.dim
-                    }
                 }
             }
         }

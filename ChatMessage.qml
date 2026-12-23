@@ -1,0 +1,146 @@
+import QtQuick
+
+// One line of the chat: what you said, what it answered, what it did, what it
+// wants to do, or the part of the screen it looked at.
+Item {
+    id: root
+    required property bool mine
+    required property string body
+    required property string kind
+    required property string reply
+    readonly property bool answer: kind === "text" && !mine
+
+    width: 380
+    height: kind === "text" ? bubble.height + (answer && body !== "" ? 34 : 0) : kind === "ask" ? card.height : kind === "picture" ? frame.height : 24
+
+    Rectangle {
+        id: bubble
+        visible: root.kind === "text"
+        x: root.mine ? root.width - width : 0
+        width: Math.min(root.mine ? 320 : 340, words.implicitWidth + 30)
+        height: words.implicitHeight + 22
+        radius: 16
+        bottomRightRadius: root.mine ? 5 : 16
+        bottomLeftRadius: root.mine ? 16 : 5
+        color: root.mine ? Theme.raised : Theme.deep
+        TextEdit {
+            id: words
+            x: 15
+            y: 11
+            width: (root.mine ? 320 : 340) - 30
+            readOnly: true
+            selectByMouse: true
+            wrapMode: TextEdit.Wrap
+            textFormat: root.mine ? TextEdit.PlainText : TextEdit.MarkdownText
+            // Pictures in an answer are never loaded, since they could come from anywhere.
+            text: root.body === "" ? "Thinking..." : root.mine ? root.body : root.body.replace(/!\[/g, "[").replace(/<(?=\s*img)/gi, "&lt;")
+            color: root.body !== "" ? Theme.text : Theme.dim
+            selectionColor: Theme.accent
+            selectedTextColor: Theme.ink
+            font.family: Config.font
+            font.pixelSize: Theme.px(14)
+        }
+    }
+    NamedButton {
+        visible: root.answer && root.body !== ""
+        y: bubble.height + 2
+        height: 30
+        size: 13
+        idle: "transparent"
+        tone: Theme.dim
+        icon: "clip"
+        text: copied.running ? "Copied" : "Copy"
+        onClicked: {
+            Tools.copy(root.body);
+            copied.restart();
+        }
+        Timer { id: copied; interval: 1500 }
+    }
+
+    // Something it did.
+    Icon {
+        visible: root.kind === "action"
+        x: 4
+        anchors.verticalCenter: parent.verticalCenter
+        name: root.reply === "failed" ? "x" : "bolt"
+        size: 15
+        color: root.reply === "failed" ? Theme.warn : Theme.accent
+    }
+    Label {
+        visible: root.kind === "action"
+        x: 28
+        width: parent.width - 36
+        height: 24
+        text: root.body + (root.reply === "failed" ? " (did not work)" : "")
+        color: Theme.dim
+        elide: Text.ElideRight
+    }
+
+    // The part of the screen it looked at. It is not kept in saved chats.
+    Rectangle {
+        id: frame
+        readonly property bool there: root.kind === "picture" && root.body !== ""
+        visible: root.kind === "picture"
+        x: root.width - width
+        width: there ? 266 : 190
+        height: there && shot.status === Image.Ready ? Math.min(220, shot.implicitHeight * 250 / Math.max(1, shot.implicitWidth)) + 16 : 44
+        radius: 16
+        color: Theme.deep
+        border.width: there ? 2 : 1
+        border.color: there ? Theme.accent : Theme.raised
+        Image {
+            id: shot
+            anchors.fill: parent
+            anchors.margins: 8
+            source: frame.there ? "file://" + root.body : ""
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            sourceSize.width: 500
+        }
+        Label {
+            anchors.centerIn: parent
+            visible: !frame.there
+            font.pixelSize: Theme.px(13)
+            text: "Picture, not kept"
+            color: Theme.dim
+        }
+    }
+
+    // Something it wants to do, and needs your yes for.
+    Rectangle {
+        id: card
+        readonly property bool open: root.reply === "" && Ollama.pending !== null
+        visible: root.kind === "ask"
+        width: 330
+        height: open ? what.implicitHeight + 98 : what.implicitHeight + 50
+        radius: 16
+        color: Theme.deep
+        border.width: open ? 2 : 1
+        border.color: open ? Theme.accent : Theme.raised
+        Label {
+            id: what
+            x: 16
+            y: 14
+            width: 298
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.px(15)
+            font.weight: Font.Bold
+            text: root.body + "?"
+        }
+        Label {
+            x: 16
+            y: what.implicitHeight + 17
+            font.pixelSize: Theme.px(13)
+            text: card.open ? "Nothing happens until you answer." : root.reply === "yes" ? "You said yes." : root.reply === "failed" ? "You said yes, but it did not work." : "You said no. Nothing was done."
+            color: Theme.dim
+        }
+        Row {
+            visible: card.open
+            x: 16
+            y: what.implicitHeight + 44
+            spacing: 8
+            TextButton { width: 145; height: 38; active: true; text: "Yes"; onClicked: Ollama.decide(true) }
+            TextButton { width: 145; height: 38; text: "No"; onClicked: Ollama.decide(false) }
+        }
+    }
+}

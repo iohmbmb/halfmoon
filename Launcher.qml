@@ -34,18 +34,12 @@ Item {
         { name: "Assistant", note: "Side panel", icon: "spark", run: () => { Ui.assistantScreen = Ui.screen; Ui.assistant = true; } },
         { name: "Wallpaper", note: "Change the look", icon: "image", stay: true, run: () => Ui.panel = "wallpaper" }
     ]
-    function launch(entry) {
-        if (entry.runInTerminal)
-            Quickshell.execDetached({ command: [Config.terminal, "-e"].concat(entry.command), workingDirectory: entry.workingDirectory });
-        else
-            entry.execute();
-    }
     readonly property var pool: {
         if (mode === "Apps")
             return own.concat(DesktopEntries.applications.values.filter(e => !e.noDisplay)
                 .sort((a, b) => a.name.localeCompare(b.name)).map(e => ({
                 name: e.name, note: e.genericName, extra: e.genericName + " " + e.comment + " " + e.keywords.join(" "),
-                image: e.icon, icon: "grid", run: () => root.launch(e)
+                image: e.icon, icon: "grid", run: () => Tools.launch(e)
             })));
         if (mode === "Windows")
             return Hyprland.toplevels.values.map(w => ({
@@ -55,8 +49,9 @@ Item {
         if (mode === "Commands")
             return [
                 { name: "Change the wallpaper", note: "Previews as you browse", icon: "image", stay: true, run: () => Ui.panel = "wallpaper" },
-                { name: "Rebuild NixOS", note: Config.rebuild, icon: "flake", run: () => Ui.inTerminal(Config.rebuild) },
+                { name: "Rebuild NixOS", note: Config.rebuild, icon: "flake", run: () => Tools.rebuild() },
                 { name: "Unload the AI model", note: "Frees the GPU", icon: "chip", run: () => Ollama.unload() },
+                { name: "Ask about the screen", note: "Select an area", icon: "spark", run: () => Ollama.explainScreen("") },
                 { name: "Take a screenshot", note: "Select an area", icon: "screen", run: () => root.shell("sleep 0.5; slurp | grim -g - - | wl-copy") },
                 { name: "Pick a colour", note: "From the screen", icon: "light", run: () => root.shell("sleep 0.5; hyprpicker -a") },
                 { name: Settings.silent ? "Allow notifications" : "Silence notifications", note: "", icon: "mute", run: () => Settings.silent = !Settings.silent },

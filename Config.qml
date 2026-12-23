@@ -23,6 +23,8 @@ Singleton {
     property alias font: file.font
     property alias mono: file.mono
     property alias textScale: file.textScale
+    property alias languages: file.languages
+    property alias context: file.context
 
     readonly property string home: Quickshell.env("HOME") ?? ""
     readonly property string wallpaperFolder: wallpapers.replace(/^~/, home)
@@ -51,6 +53,8 @@ Singleton {
             property string font: "Figtree"
             property string mono: "IBM Plex Mono"
             property real textScale: 1.1              // 1 is the original size
+            property var languages: ["English", "French"]   // Translate goes to the first, or from it to the second
+            property int context: 8192                // how much of a chat the model keeps in mind
         }
     }
 }

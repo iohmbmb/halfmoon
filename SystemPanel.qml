@@ -54,7 +54,7 @@ Column {
         button: "Rebuild"
         onPressed: {
             Ui.close();
-            Ui.inTerminal(Config.rebuild);
+            Tools.rebuild();
         }
     }
     TextButton {
