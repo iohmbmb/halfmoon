@@ -53,6 +53,9 @@ Singleton {
         screen = on;
         panel = "center";
     }
+    // Another program needs the mouse and keyboard, for example to select an area.
+    signal letGo()
+    property bool carrying: false      // the assistant is opening under a file you hold
     function toggleAssistant(on) {
         if (assistant && assistantScreen === on) {
             assistant = false;

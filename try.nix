@@ -18,6 +18,7 @@ pkgs.mkShell {
     xdg-utils # opens files
     udisks # USB drives
     file
+    curl # reads web pages
     (pkgs.poppler-utils or pkgs.poppler_utils) # reads PDFs you give the assistant
     unzip # and Word files
   ];

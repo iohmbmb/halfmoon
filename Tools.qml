@@ -107,6 +107,7 @@ Singleton {
     }
     // Lets you select a part of the screen. Nothing happens if you press Escape.
     function look(done) {
+        Ui.letGo();
         looker.done = done;
         looker.running = true;
     }

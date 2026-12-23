@@ -14,6 +14,12 @@ in
     description = "Your user name, so the shell may set the brightness of desktop monitors.";
   };
 
+  options.halfmoon.search = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "Run SearXNG on this computer, so the assistant can search the web.";
+  };
+
   config = {
     # "qs -c halfmoon" finds it here.
     environment.etc."xdg/quickshell/halfmoon".source = ./.;
@@ -33,6 +39,7 @@ in
       xdg-utils # opens files
       udisks # USB drives
       file
+      curl # reads web pages
       (pkgs.poppler-utils or pkgs.poppler_utils) # reads PDFs you give the assistant
       unzip # and Word files
     ];
@@ -56,6 +63,16 @@ in
     services.pipewire.pulse.enable = on;
     services.upower.enable = on;
     services.udisks2.enable = on;
+    # Only this computer can reach it. The key signs nothing of value here.
+    services.searx = lib.mkIf config.halfmoon.search {
+      enable = on;
+      settings.server = {
+        bind_address = lib.mkDefault "127.0.0.1";
+        port = lib.mkDefault 8899;
+        secret_key = lib.mkDefault (builtins.hashString "sha256" "halfmoon ${config.networking.hostName}");
+      };
+      settings.search.formats = lib.mkDefault [ "html" "json" ];
+    };
     # TLP and this one cannot run together. With TLP, only the power modes stop working.
     services.power-profiles-daemon.enable = lib.mkDefault (!config.services.tlp.enable);
   };

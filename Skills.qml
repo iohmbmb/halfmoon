@@ -87,6 +87,31 @@ Singleton {
     }
 
     readonly property var all: ({
+        web_search: {
+            about: "Search the web. Use it for news, prices, versions, opening hours, recent events, and any fact you are not sure of. Returns titles, addresses and short extracts.",
+            needs: { query: { type: "string", description: "A few search words, without private details about the user" },
+                recent: { type: "string", enum: ["day", "week", "month", "year"], description: "Only for things that must be this new" } },
+            must: ["query"],
+            // The words go to outside search engines, so it asks when the chat holds something of yours.
+            care: a => Web.personal ? "always" : "free",
+            says: a => "Search the web for \"" + Logic.oneLine(a.query, 160) + "\"",
+            run: (a, done) => {
+                const query = Logic.oneLine(a.query, 300);
+                if (query === "") return "Error: what should be searched?";
+                Web.search(query, ["day", "week", "month", "year"].includes(a.recent) ? a.recent : "", done);
+            }
+        },
+        read_page: {
+            about: "Read a web page in full. Only an address from web_search, or one the user typed. Use it when the extracts do not answer the question.",
+            needs: { url: { type: "string" } },
+            must: ["url"],
+            care: a => "free",
+            says: a => "Read " + Web.site(a.url),
+            run: (a, done) => {
+                if (Web.known[a.url] === undefined) return "Error: only addresses from web_search, or typed by the user, can be read";
+                Web.read(a.url, done);
+            }
+        },
         set_switch: {
             about: "Turn something on or off.",
             needs: { what: { type: "string", enum: Object.keys(root.switches) }, on: { type: "boolean" } },
@@ -251,6 +276,7 @@ Singleton {
                 for (let i = 0; i < Math.max(1, Math.min(31, Math.round(Number(a.days) || 1))); i++) {
                     const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
                     const events = Agenda.on(d);
+                    if (events.length > 0) Web.personal = true;
                     if (events.some(e => e.calendar !== "Mine")) Ollama.outside = true;
                     out.push(root.nice(d) + ": " + (events.map(e => e.time + " " + e.title.slice(0, 120) + (e.calendar !== "Mine" ? " (" + e.calendar + ")" : "")).join("; ") || "nothing"));
                 }
@@ -310,6 +336,18 @@ Singleton {
         }
     })
 
+    // The same, for you: the Skills page of the assistant.
+    readonly property var guide: [
+        { icon: "search", title: "Search the web", note: "Looks things up, reads the pages and gives you the links.", tries: ["What is new in Hyprland?", "Find a recipe for crêpes"] },
+        { icon: "apps", title: "Apps and windows", note: "Opens and closes them, and moves between workspaces.", tries: ["Open Firefox on workspace 3", "Close Firefox", "Go to workspace 2"] },
+        { icon: "moon", title: "Switches", note: "Night light, silent, stay awake, mute, microphone, Wi-Fi and Bluetooth.", tries: ["Turn on night light", "Mute the microphone"] },
+        { icon: "sound", title: "Sound, light and music", note: "Levels, brightness, where the sound plays, play and pause.", tries: ["Volume to 30%", "Pause the music", "Play the sound on my headset"] },
+        { icon: "cal", title: "Calendar", note: "Reads your days and adds events.", tries: ["Am I free tomorrow?", "Add dentist on Friday at 15:00"] },
+        { icon: "chip", title: "Your computer", note: "Heat, memory, battery and graphics card.", tries: ["How is my computer doing?"] },
+        { icon: "power", title: "Lock and power", note: "Lock, log out, restart or shut down. It asks you first.", tries: ["Lock the screen", "Shut down"] },
+        { icon: "note", title: "Read what you give it", note: "Drop files or text here, or use My screen and My copy. It can explain, translate, shorten or answer.", tries: [] }
+    ]
+
     // What the model is told it can call.
     readonly property var offered: Object.keys(all).map(name => ({
         type: "function",
@@ -322,9 +360,10 @@ Singleton {
         return care === "always" || (care === "outside" && outside);
     }
     function describe(name, args) { return all[name].says(args); }
-    function run(name, args) {
+    // Gives the result, or nothing when it takes a while: "done" then gets it.
+    function run(name, args, done) {
         try {
-            return all[name].run(args);
+            return all[name].run(args, done);
         } catch (e) {
             console.warn("Assistant action failed:", name, e);
             return "Error: it did not work";

@@ -5,7 +5,7 @@ import "lib/logic.js" as Logic
 Item {
     id: root
     property bool open: false
-    property string view: "chat"       // chat, models or chats
+    property string view: "chat"       // chat, models, chats or skills
     property string deleting: ""       // the chat, or "all", waiting for a second click
     readonly property bool empty: Ollama.messages.count === 0
     // Files dropped here and not sent yet: { name, kind, data, note }
@@ -33,6 +33,9 @@ Item {
     width: open ? 420 : 0
     visible: width > 0.5
     Behavior on width { Spring { duration: 380 } }
+    signal touched()                   // a click anywhere in it asks for the keyboard
+    // A field cannot take the keyboard while it is still hidden.
+    onVisibleChanged: if (visible) field.forceActiveFocus()
     onOpenChanged: {
         view = "chat";
         if (open) {
@@ -122,6 +125,12 @@ Item {
                 spacing: 8
                 TextButton {
                     height: 34
+                    active: root.view === "skills"
+                    text: "Skills"
+                    onClicked: root.show("skills")
+                }
+                TextButton {
+                    height: 34
                     active: Settings.docked
                     text: Settings.docked ? "Docked" : "Dock"
                     onClicked: Settings.docked = !Settings.docked
@@ -209,7 +218,7 @@ Item {
                     wrapMode: Text.WordWrap
                     topPadding: 8
                     font.pixelSize: Theme.px(13)
-                    text: "Or drop a file here, or try \"turn on night light\", \"close Firefox\", \"shut down\"."
+                    text: "Or drop a file here. Everything it can do is under Skills, at the top."
                     color: Theme.dim
                 }
             }
@@ -321,6 +330,78 @@ Item {
                     font.pixelSize: Theme.px(12)
                     text: "\"Does things\" is needed to control the desktop. \"Sees pictures\" is needed to explain your screen."
                     color: Theme.dim
+                }
+            }
+
+            // What it can do
+            Item {
+                x: 16
+                y: 116
+                width: 388
+                height: ask.y - y - 12
+                visible: root.view === "skills"
+                Heading { height: 26; text: "What I can do" }
+                Label {
+                    y: 30
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Theme.px(13)
+                    text: Ollama.canAct ? "Click an example to put it in the box below, then change it as you like." : Ollama.model + " can only talk and read. Pick a model that \"does things\" to use the rest."
+                    color: Ollama.canAct ? Theme.dim : Theme.warn
+                }
+                Flickable {
+                    y: 74
+                    width: parent.width
+                    height: parent.height - y
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    contentWidth: width
+                    contentHeight: abilitiesList.implicitHeight
+                    Column {
+                        id: abilitiesList
+                        width: 388
+                        spacing: 8
+                        Repeater {
+                            model: Skills.guide
+                            Rectangle {
+                                id: skill
+                                required property var modelData
+                                width: 388
+                                height: inside.implicitHeight + 26
+                                radius: 16
+                                color: Theme.deep
+                                Icon { x: 14; y: 15; name: skill.modelData.icon; size: 19; color: Theme.accent }
+                                Column {
+                                    id: inside
+                                    x: 46
+                                    y: 13
+                                    width: 328
+                                    spacing: 4
+                                    Label { font.pixelSize: Theme.px(15); font.weight: Font.Bold; text: skill.modelData.title }
+                                    Label { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: Theme.px(13); text: skill.modelData.note; color: Theme.dim }
+                                    Flow {
+                                        width: parent.width
+                                        topPadding: 4
+                                        spacing: 6
+                                        visible: skill.modelData.tries.length > 0
+                                        Repeater {
+                                            model: skill.modelData.tries
+                                            TextButton {
+                                                required property string modelData
+                                                height: 30
+                                                size: 13
+                                                text: modelData
+                                                onClicked: {
+                                                    field.text = modelData;
+                                                    field.forceActiveFocus();
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -486,6 +567,11 @@ Item {
                 }
             }
 
+            // On top, so it notices every click. It lets them through.
+            Item {
+                anchors.fill: parent
+                PointHandler { onActiveChanged: if (active) root.touched() }
+            }
             DropArea {
                 id: landing
                 anchors.fill: parent

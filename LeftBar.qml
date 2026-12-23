@@ -20,7 +20,13 @@ Row {
             // Carrying a file over the star opens the panel, to drop it inside.
             DropArea {
                 anchors.fill: parent
-                onEntered: if (!Ui.assistant) Ui.toggleAssistant(root.screenName)
+                onEntered: {
+                    if (Ui.assistant)
+                        return;
+                    Ui.carrying = true;
+                    Ui.toggleAssistant(root.screenName);
+                    Ui.carrying = false;
+                }
             }
             onClicked: Ui.toggleAssistant(root.screenName)
             Rectangle {

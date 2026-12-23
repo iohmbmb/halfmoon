@@ -25,6 +25,7 @@ Singleton {
     property alias textScale: file.textScale
     property alias languages: file.languages
     property alias context: file.context
+    property alias searchUrl: file.searchUrl
     property alias privateApps: file.privateApps
 
     readonly property string home: Quickshell.env("HOME") ?? ""
@@ -48,6 +49,7 @@ Singleton {
             property string terminal: "kitty"
             property string rebuild: "sudo nixos-rebuild switch"
             property string ollamaUrl: "http://127.0.0.1:11434"
+            property string searchUrl: "http://127.0.0.1:8899"   // SearXNG, for web search
             property string model: ""                 // empty: first installed model
             property var calendars: []                // [{ "name": "Work", "url": "https://....ics" }]
             property bool hotEdge: true               // bottom edge opens the launcher

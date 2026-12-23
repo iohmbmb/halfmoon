@@ -39,6 +39,7 @@ Copy `config.example.json` to `~/.config/halfmoon/config.json` and change what y
 | `context` | How much of a chat the model keeps in mind, 8192 by default. More uses more video memory |
 | `calendars` | `[{ "name": "Work", "url": "https://....ics" }]`. Easier: "Connect a calendar" in the Calendar window |
 | `hotEdge` | `false` stops the bottom edge from opening the launcher |
+| `searchUrl` | Where the assistant searches. `http://127.0.0.1:8899` by default, the SearXNG that `halfmoon.nix` starts |
 | `privateApps` | What you copy while one of these apps is in front is never saved. `["keepassxc", "bitwarden", "1password"]` by default |
 | `font`, `mono` | Figtree and IBM Plex Mono by default |
 | `textScale` | Size of all text. 1.1 by default, 1 is smaller, 1.2 is bigger |
@@ -118,6 +119,9 @@ If it does not start, a plain text login takes its place. If the screen stays bl
 It needs a model that can use tools to act, and one that can see for pictures. The list of models says which "Does things" and which "Sees pictures".
 
 - **It can:** switch night light, silent, stay awake, mute, Wi-Fi and Bluetooth; set volume, microphone and brightness; choose the sound device; control music; open and close apps; show workspaces; read and add to your calendar; check the computer; lock, log out, restart and shut down.
+- **Skills**, at the top of the panel, lists all of it with examples to click.
+- **Web search** goes through SearXNG, which runs on your computer and is reachable only from it. The search words still go to the search engines it asks. It reads only pages it found or links you typed, shows its sources, and asks first in a chat that holds your files, your calendar or something you copied. `halfmoon.search = false;` turns the service off.
+- **The keyboard** goes to the assistant when it opens and stays there until you click elsewhere.
 - **It cannot** run commands or change files. The list is in `Skills.qml`.
 - **Drop** up to five files or a piece of text into it, then ask. It reads text, code, PDF (40 pages), Word, and pictures if the model sees them. Only the first part of a long file fits. Carrying a file over the star opens the panel.
 - **Closing** asks the app nicely, so it can still offer to save. It asks you first for a terminal, or for more than one window.

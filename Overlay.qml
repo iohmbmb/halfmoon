@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 
 // Everything that floats above your windows on one screen: the bar, the half
 // moon and the drawers. Clicks pass through wherever nothing is drawn.
@@ -27,6 +28,18 @@ PanelWindow {
     WlrLayershell.namespace: "halfmoon"
     WlrLayershell.keyboardFocus: panel === "launcher" || panel === "wallpaper" ? WlrKeyboardFocus.Exclusive
         : chatting || panel === "center" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+    // The assistant takes the keyboard when it opens and keeps it, wherever the
+    // mouse goes, until you click somewhere else. A click in it takes it back.
+    HyprlandFocusGrab {
+        id: keyboard
+        windows: [win]
+    }
+    onChattingChanged: keyboard.active = chatting && !Ui.carrying
+    Connections {
+        target: Ui
+        function onLetGo() { keyboard.active = false; }
+    }
 
     // While a panel is open the whole screen listens, so a click outside closes it.
     mask: panel !== "" ? everything : pieces
@@ -104,6 +117,7 @@ PanelWindow {
         open: win.chatting
         y: 66
         height: parent.height - 96
+        onTouched: keyboard.active = true
     }
 
     BottomDrawer {

@@ -11,7 +11,7 @@ Item {
     readonly property bool answer: kind === "text" && !mine
 
     width: 380
-    height: kind === "text" ? bubble.height + (answer && body !== "" ? 34 : 0) : kind === "ask" ? card.height : kind === "picture" ? frame.height : kind === "file" ? 36 : 24
+    height: kind === "text" ? bubble.height + (answer && body !== "" ? 34 : 0) : kind === "ask" ? card.height : kind === "picture" ? frame.height : kind === "file" ? 36 : kind === "links" ? sources.implicitHeight : 24
 
     Rectangle {
         id: bubble
@@ -86,6 +86,29 @@ Item {
         text: root.body + (root.reply === "failed" ? " (did not work)" : "")
         color: Theme.dim
         elide: Text.ElideRight
+    }
+
+    // The web pages behind an answer. A click opens them in your browser.
+    Column {
+        id: sources
+        visible: root.kind === "links"
+        width: 340
+        spacing: 4
+        Label { height: 22; font.pixelSize: Theme.px(13); text: "From the web"; color: Theme.dim }
+        Repeater {
+            model: root.kind === "links" ? JSON.parse(root.body) : []
+            Press {
+                id: link
+                required property var modelData
+                width: 340
+                height: 34
+                radius: 11
+                idle: Theme.deep
+                onClicked: if (/^https?:\/\//i.test(modelData.url)) Qt.openUrlExternally(modelData.url)
+                Label { x: 12; width: parent.width - where.width - 34; height: parent.height; font.pixelSize: Theme.px(13); text: link.modelData.title; elide: Text.ElideRight }
+                Label { id: where; anchors.right: parent.right; anchors.rightMargin: 12; width: Math.min(130, implicitWidth); height: parent.height; font.pixelSize: Theme.px(12); text: Web.site(link.modelData.url); color: Theme.dim; elide: Text.ElideRight }
+            }
+        }
     }
 
     // The part of the screen it looked at. It is not kept in saved chats.
